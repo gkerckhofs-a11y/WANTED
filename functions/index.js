@@ -1607,6 +1607,21 @@ exports.chooseDuelMove = onCall(async (request) => {
 // Les cartes imprimées sont identiques au jeu d'origine et restent côté serveur.
 exports.orgaPrintQr = onCall(async (request) => {
   requireOrga(request);
+  if (request.data?.format === "player-pdf") {
+    const { selectCards, makePdf } = require("./player-cards");
+    const deck = await db.runTransaction(async tx => {
+      const session = await editableSession(tx, request.data.sessionId);
+      const [catalog, players] = await Promise.all([
+        tx.get(db.collection("characters")),
+        tx.get(db.collection("players").where("sessionId", "==", session.id))
+      ]);
+      const cards = selectCards(session.get("capacity") ?? 100,
+        catalog.docs.map(d => ({ ...d.data(), id: d.id })), players.docs.map(d => d.data()));
+      return { cards, name: session.get("name") || session.id };
+    }, {readOnly:true});
+    const pdf = await makePdf(deck.cards);
+    return { pdf: pdf.toString("base64"), name: deck.name, count: deck.cards.length };
+  }
   const { readFile } = require("node:fs/promises");
   const { join } = require("node:path");
   const html = await readFile(join(__dirname, "private", "qr-print.html"), "utf8");
@@ -1644,13 +1659,9 @@ exports.orgaChangePin = onCall(async (request) => {
   return { ok:true };
 });
 
-exports.orgaUpdateSession = onCall(async (request) => {
-  requireOrga(request);
-
-  const patch = request.data?.patch || {};
+function sessionSettings(patch) {
   const out = {};
   if (typeof patch.name === "string") out.name = patch.name.slice(0,100);
-  if (["preparation","open","pause","ended"].includes(patch.status)) out.status = patch.status;
   for (const key of ["capacity","hunterTarget"]) {
     if (!(key in patch)) continue;
     const value = Number(patch[key]);
@@ -1663,6 +1674,46 @@ exports.orgaUpdateSession = onCall(async (request) => {
     out.activeGangIds = patch.activeGangIds.filter(x => ["rattlesnakes","coyotes","scorpions","vultures"].includes(x));
     if (!out.activeGangIds.length) throw new HttpsError("invalid-argument", "Au moins une bande doit rester active.");
   }
+  return out;
+}
+
+function gameplaySettings(patch) {
+  const bools = ["newPlayersAllowed","missionsEnabled","capturesEnabled","infiltrationEnabled","allowHuntersAsAccomplices","captureDuringMission","zeroBountyCapturable","banditDuelsEnabled"];
+  const nums = ["tier2Threshold","tier3Threshold","tier4Threshold","hunterStartScore","hunterWinScore","banditEscapeWinScore","escapeBonus","captureProtectionMinutes","maxCaptureAttemptsPerTarget","mostWantedCount","sabotageCooldownMinutes","sabotageCorrectRecoveryPct","hunterSabotageRewardMultiplier","banditDuelStake","banditDuelWinScore"];
+  const out = {};
+  bools.forEach(k => { if (typeof patch[k] === "boolean") out[k] = patch[k]; });
+  for (const k of nums) {
+    if (!(k in patch)) continue;
+    const value = Number(patch[k]);
+    if (!Number.isFinite(value) || value < 0) throw new HttpsError("invalid-argument","Les paramètres de jeu doivent être des nombres positifs ou nuls.");
+    out[k] = value;
+  }
+  if (out.tier2Threshold != null) out.tier2Threshold = Math.max(0, out.tier2Threshold);
+  if (out.tier3Threshold != null) out.tier3Threshold = Math.max(0, out.tier3Threshold);
+  if (out.tier4Threshold != null) out.tier4Threshold = Math.max(0, out.tier4Threshold);
+  if (out.maxCaptureAttemptsPerTarget != null) out.maxCaptureAttemptsPerTarget = Math.max(1, Math.min(20, out.maxCaptureAttemptsPerTarget));
+  if (out.mostWantedCount != null) out.mostWantedCount = Math.max(1, Math.min(100, out.mostWantedCount));
+  if (out.sabotageCorrectRecoveryPct != null) out.sabotageCorrectRecoveryPct = Math.max(0, Math.min(100, out.sabotageCorrectRecoveryPct));
+  if (out.banditDuelStake != null) out.banditDuelStake = Math.max(0, Math.min(1000, out.banditDuelStake));
+  if (out.banditDuelWinScore != null) out.banditDuelWinScore = Math.max(1, Math.min(10, out.banditDuelWinScore));
+  return out;
+}
+
+function validateGameplay(merged) {
+  if (!(Number(merged.tier2Threshold) < Number(merged.tier3Threshold) && Number(merged.tier3Threshold) < Number(merged.tier4Threshold))) {
+    throw new HttpsError("invalid-argument", "Les seuils doivent respecter Niveau 2 < Niveau 3 < Grand Coup.");
+  }
+  if (Number(merged.hunterStartScore) >= Number(merged.hunterWinScore)) {
+    throw new HttpsError("invalid-argument", "Le score initial du chasseur doit être inférieur à son score de victoire.");
+  }
+}
+
+exports.orgaUpdateSession = onCall(async (request) => {
+  requireOrga(request);
+
+  const patch = request.data?.patch || {};
+  const out = sessionSettings(patch);
+  if (["preparation","open","pause","ended"].includes(patch.status)) out.status = patch.status;
   await db.runTransaction(async tx => {
     const session = await editableSession(tx);
     const currentSession = session.data();
@@ -1686,34 +1737,12 @@ exports.orgaUpdateSession = onCall(async (request) => {
 exports.orgaUpdateGameplay = onCall(async (request) => {
   requireOrga(request);
   const patch = request.data?.patch || {};
-  const bools = ["newPlayersAllowed","missionsEnabled","capturesEnabled","infiltrationEnabled","allowHuntersAsAccomplices","captureDuringMission","zeroBountyCapturable","banditDuelsEnabled"];
-  const nums = ["tier2Threshold","tier3Threshold","tier4Threshold","hunterStartScore","hunterWinScore","banditEscapeWinScore","escapeBonus","captureProtectionMinutes","maxCaptureAttemptsPerTarget","mostWantedCount","sabotageCooldownMinutes","sabotageCorrectRecoveryPct","hunterSabotageRewardMultiplier","banditDuelStake","banditDuelWinScore"];
-  const out = {};
-  bools.forEach(k => { if (typeof patch[k] === "boolean") out[k] = patch[k]; });
-  for (const k of nums) {
-    if (!(k in patch)) continue;
-    const value = Number(patch[k]);
-    if (!Number.isFinite(value) || value < 0) throw new HttpsError("invalid-argument","Les paramètres de jeu doivent être des nombres positifs ou nuls.");
-    out[k] = value;
-  }
-  if (out.tier2Threshold != null) out.tier2Threshold = Math.max(0, out.tier2Threshold);
-  if (out.tier3Threshold != null) out.tier3Threshold = Math.max(0, out.tier3Threshold);
-  if (out.tier4Threshold != null) out.tier4Threshold = Math.max(0, out.tier4Threshold);
-  if (out.maxCaptureAttemptsPerTarget != null) out.maxCaptureAttemptsPerTarget = Math.max(1, Math.min(20, out.maxCaptureAttemptsPerTarget));
-  if (out.mostWantedCount != null) out.mostWantedCount = Math.max(1, Math.min(100, out.mostWantedCount));
-  if (out.sabotageCorrectRecoveryPct != null) out.sabotageCorrectRecoveryPct = Math.max(0, Math.min(100, out.sabotageCorrectRecoveryPct));
-  if (out.banditDuelStake != null) out.banditDuelStake = Math.max(0, Math.min(1000, out.banditDuelStake));
-  if (out.banditDuelWinScore != null) out.banditDuelWinScore = Math.max(1, Math.min(10, out.banditDuelWinScore));
+  const out = gameplaySettings(patch);
   const id = await db.runTransaction(async tx => {
     const session = await editableSession(tx);
     const current = {...GAMEPLAY_DEFAULTS, ...(await tx.get(db.doc("config/gameplay"))).data()};
     const merged = { ...current, ...out };
-    if (!(Number(merged.tier2Threshold) < Number(merged.tier3Threshold) && Number(merged.tier3Threshold) < Number(merged.tier4Threshold))) {
-      throw new HttpsError("invalid-argument", "Les seuils doivent respecter Niveau 2 < Niveau 3 < Grand Coup.");
-    }
-    if (Number(merged.hunterStartScore) >= Number(merged.hunterWinScore)) {
-      throw new HttpsError("invalid-argument", "Le score initial du chasseur doit être inférieur à son score de victoire.");
-    }
+    validateGameplay(merged);
     out.updatedAt = FieldValue.serverTimestamp();
     tx.set(db.doc("config/gameplay"), out, {merge:true});
     return session.id;
@@ -1932,7 +1961,18 @@ exports.orgaSendAnnouncement = onCall(async request => {
 exports.orgaResetSession = onCall({ timeoutSeconds: 300 }, async (request) => {
   requireOrga(request);
   if (request.data?.confirm !== "RESET") throw new HttpsError("failed-precondition", "Confirmation RESET requise.");
-  return require("./session-reset").resetActiveSession(db, request.data);
+  return require("./session-reset").resetActiveSession(db, request.data, async (tx, session) => {
+    const patch = sessionSettings(request.data.sessionSettings || {});
+    if ((patch.hunterTarget ?? session.get("hunterTarget") ?? 0) > (patch.capacity ?? session.get("capacity") ?? 100))
+      throw new HttpsError("invalid-argument", "Le nombre cible de chasseurs ne peut pas dépasser la capacité.");
+    if (request.data.gameplaySettings) {
+      const ref = db.doc("config/gameplay");
+      const game = gameplaySettings(request.data.gameplaySettings);
+      validateGameplay({ ...GAMEPLAY_DEFAULTS, ...(await tx.get(ref)).data(), ...game });
+      tx.set(ref, { ...game, updatedAt:FieldValue.serverTimestamp() }, {merge:true});
+    }
+    return patch;
+  });
 });
 
 // Older clients can still request the current board. Score updates maintain it.

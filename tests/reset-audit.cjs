@@ -95,3 +95,19 @@ test("Une interruption entre deux lots laisse un verrou récupérable", async ()
   assert.equal((await db.doc("duels/test").get()).exists, false);
   assert.equal((await db.doc("players/test").get()).exists, false);
 });
+
+test("Configurer la suivante après clôture, valider avant effacement et conserver les options à la reprise", async () => {
+  await session.update({status:"ended",capacity:80,counters:{joined:50},hunterTarget:16});
+  await db.doc("players/ancien").set({sessionId});
+  const settings = {name:"Convoi",capacity:20,hunterTarget:4,activeGangIds:["coyotes"]};
+  await assert.rejects(reset({...request,sessionSettings:{...settings,hunterTarget:21}}),{code:"invalid-argument"});
+  assert.ok((await db.doc("players/ancien").get()).exists);
+  assert.equal((await session.get()).get("status"),"ended");
+  const data = {...request,sessionSettings:settings,gameplaySettings:{escapeBonus:0}};
+  await reset(data);
+  await reset({...data,sessionSettings:{...settings,capacity:45}});
+  const snap = await session.get();
+  for (const [k,v] of Object.entries(settings)) assert.deepEqual(snap.get(k),v);
+  assert.equal(snap.get("status"),"preparation");
+  assert.equal((await db.doc("config/gameplay").get()).get("escapeBonus"),0);
+});

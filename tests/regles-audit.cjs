@@ -128,3 +128,18 @@ test("Une mission transmet ses objectifs sans les jetons et conserve les QR hist
   assert.ok(all.some(objective => objective.scanned));
   assert.ok(all.every(objective => !("qrToken" in objective)));
 });
+
+test("PDF joueurs : capacité enregistrée, accès organisateur et session courante", async () => {
+  const request = {auth:{uid:profiles.orga.sub, token:profiles.orga},data:{format:"player-pdf",sessionId:"SESSION_001"}};
+  await db.doc("sessions/SESSION_001").update({status:"preparation",capacity:10});
+  const result = await game.orgaPrintQr.run(request);
+  assert.equal(result.count,10);
+  assert.equal(Buffer.from(result.pdf,"base64").subarray(0,5).toString(),"%PDF-");
+  await assert.rejects(game.orgaPrintQr.run({...request,auth:{uid:"bandit",token:{}}}),{code:"permission-denied"});
+  await assert.rejects(game.orgaPrintQr.run({...request,data:{...request.data,sessionId:"ancienne"}}),{code:"failed-precondition"});
+  const {selectCards} = require("../functions/player-cards");
+  const cards = ["A","B","C"].map(id=>({id,active:true,nickname:id,qrToken:id}));
+  assert.deepEqual(selectCards(2,cards,[{characterId:"C",nickname:"C Kid"}]),
+    [{nickname:"C Kid",token:"C"},{nickname:"A",token:"A"}]);
+  assert.throws(()=>selectCards(4,cards,[]),{code:"failed-precondition"});
+});

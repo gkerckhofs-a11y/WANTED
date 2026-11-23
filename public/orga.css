@@ -5,3 +5,22 @@
 /* HOTFIX 0.8.4.6 — nouvelle partie */
 .new-game-btn{background:#6d4b2c;color:#fff4da;border-color:#b88a4e;font-weight:900}
 .new-game-btn:hover{filter:brightness(1.08)}
+
+.prep-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"session rules" "actions actions" "account account";align-items:start;gap:16px;max-width:1120px;margin:auto}
+.prep-layout .orga-card{margin:0;padding:clamp(16px,2.4vw,30px);min-width:0}
+.prep-layout h2{font:700 clamp(21px,2vw,27px) Georgia,serif;margin:0 0 16px}
+.prep-layout p{line-height:1.45;margin:0 0 14px}
+.prep-session{grid-area:session}.prep-rules{grid-area:rules}.prep-actions{grid-area:actions}.prep-account{grid-area:account}
+.wide-field,.gang-fields{grid-column:1/-1}
+.gang-fields{border:1px solid #ad936a;border-radius:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:12px;min-width:0}
+.gang-fields legend,.prep-layout summary{font-weight:bold}
+.gang-fields label,.prep-rules .toggle label{display:flex;align-items:center;gap:8px;min-height:32px}
+.gang-fields input,.prep-rules input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:#73462a;flex:none}
+.prep-rules details,.prep-account details{border-top:1px solid #ad936a;padding:10px 0}
+.prep-layout summary{cursor:pointer;padding:4px 0}
+.prep-rules .rule-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.prep-rules .setting label{line-height:1.35}.prep-rules .setting:not(.toggle) label{display:flex;flex-direction:column;justify-content:space-between;height:100%}
+.prep-rules button,.prep-account details{margin-top:12px}.prep-actions{border-color:var(--gold)}
+.prep-layout button:disabled{opacity:.55;cursor:default}
+@media(max-width:750px){.prep-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"session" "rules" "actions" "account"}.prep-actions button{flex:1 1 200px}}
+@media(max-width:380px){.prep-rules .rule-fields{grid-template-columns:1fr}}

@@ -64,7 +64,8 @@ function duelReadiness(duel) {
   const ready = Number(duel.readyCount ?? duel.readyUids?.length ?? 0);
   return `En attente • ${ready}/2 prêts • `;
 }
-function renderLive(){const ps=state.players, bandits=ps.filter(p=>p.role==="bandit"), hunters=ps.filter(p=>p.role==="hunter"), missions=state.missions.filter(m=>["active","sabotaged_pending_accusation"].includes(m.status)),duels=state.duels.filter(d=>["waiting","active"].includes(d.status));$("kpiPlayers").textContent=ps.length;$("kpiBandits").textContent=bandits.length;$("kpiHunters").textContent=hunters.length;$("kpiMissions").textContent=missions.length;$("kpiDuels").textContent=duels.length;if(state.session){$("sessionBadge").textContent=state.session.status||"—";$("sessionSummary").innerHTML=`<div class="live-row"><span>Nom</span><strong>${safe(state.session.name)}</strong></div><div class="live-row"><span>Statut</span><strong>${safe(state.session.status)}</strong></div><div class="live-row"><span>Capacité</span><strong>${ps.length}/${Number(state.session.capacity||0)}</strong></div><div class="live-row"><span>Cible chasseurs</span><strong>${Number(state.session.hunterTarget||0)}</strong></div>`;}
+const phaseNames = { preparation:"Préparation", open:"Ouverte", pause:"En pause", ended:"Terminée", resetting:"Réinitialisation" };
+function renderLive(){const ps=state.players, bandits=ps.filter(p=>p.role==="bandit"), hunters=ps.filter(p=>p.role==="hunter"), missions=state.missions.filter(m=>["active","sabotaged_pending_accusation"].includes(m.status)),duels=state.duels.filter(d=>["waiting","active"].includes(d.status));$("kpiPlayers").textContent=ps.length;$("kpiBandits").textContent=bandits.length;$("kpiHunters").textContent=hunters.length;$("kpiMissions").textContent=missions.length;$("kpiDuels").textContent=duels.length;if(state.session){$("sessionBadge").textContent=phaseNames[state.session.status]||state.session.status||"—";$("sessionSummary").innerHTML=`<div class="live-row"><span>Nom</span><strong>${safe(state.session.name)}</strong></div><div class="live-row"><span>Statut</span><strong>${safe(state.session.status)}</strong></div><div class="live-row"><span>Capacité</span><strong>${ps.length}/${Number(state.session.capacity||0)}</strong></div><div class="live-row"><span>Cible chasseurs</span><strong>${Number(state.session.hunterTarget||0)}</strong></div>`;}
 const gb=state.boards.gangs||{},scores=gb.scores||{},gl=gb.gangs||[];$("liveGangs").innerHTML=[...gl].sort((a,b)=>(scores[b.id]||0)-(scores[a.id]||0)).map(g=>`<div class="live-row"><span>${safe(g.name)}</span><strong>${money(scores[g.id])}</strong></div>`).join("");renderRank($("liveWanted"),state.boards.wanted?.entries||[],"bounty");renderRank($("liveHunters"),hunters.map(p=>({nickname:p.nickname,earnings:Number(p.hunterEarnings||0)})).sort((a,b)=>b.earnings-a.earnings).slice(0,Number(state.gameplay.mostWantedCount||15)),"earnings");$("liveMissions").innerHTML=missions.length?missions.map(m=>`<div class="live-row"><span><strong>${safe(m.ownerNickname)}</strong> — ${safe(m.title)}<br><small>${(m.participants||[]).length}/${Number(m.requiredAccomplices||0)+1} participants • ${safe(m.status)}</small></span><button class="secondary" onclick="window.cancelMission('${m.id}')">Annuler</button></div>`).join(""):"<p class=muted>Aucune mission active.</p>";$("liveDuels").innerHTML=duels.length?duels.map(d=>d.type==="bandit"?`<div class="live-row"><span><strong>${safe(d.player1Nickname)}</strong> vs <strong>${safe(d.player2Nickname)}</strong><br><small>${duelReadiness(d)}Duel hors-la-loi • enjeu ${money(d.stake)}</small></span><strong>${d.player1Score||0}–${d.player2Score||0}</strong></div>`:`<div class="live-row"><span><strong>${safe(d.hunterNickname)}</strong> vs <strong>${safe(d.banditNickname)}</strong><br><small>${duelReadiness(d)}Capture</small></span><strong>${d.hunterScore||0}–${d.banditScore||0}</strong></div>`).join(""):"<p class=muted>Aucun duel actif.</p>";}
 function renderRank(el,entries,key){el.innerHTML=entries.length?entries.map(e=>`<li><span>${safe(e.nickname)}</span> <strong>${money(e[key])}</strong></li>`).join(""):"<li>Aucun résultat.</li>";}
 window.cancelMission=async id=>{if(confirm("Annuler cette mission et libérer tous ses participants ?"))await call("cancelMission",{missionId:id});};
@@ -110,18 +111,60 @@ const settingDefs=[
 ["tier2Threshold","Niveau 2 à $","num"],["tier3Threshold","Niveau 3 à $","num"],["tier4Threshold","Grand Coup à $","num"],["hunterStartScore","Score initial chasseur","num"],["hunterWinScore","Score victoire chasseur","num"],["banditEscapeWinScore","Score fuite bandit","num"],["escapeBonus","Bonus fuite $","num"],["captureProtectionMinutes","Protection capture (min)","num"],["maxCaptureAttemptsPerTarget","Tentatives / cible","num"],["mostWantedCount","Taille Most Wanted","num"],["sabotageCooldownMinutes","Cooldown sabotage (min)","num"],["sabotageCorrectRecoveryPct","Récupération bonne accusation %","num"],["hunterSabotageRewardMultiplier","Récompense sabotage × part","num"],["banditDuelStake","Vol max duel hors-la-loi $","num"],["banditDuelWinScore","Score victoire duel hors-la-loi","num"]];
 let gameplayDraft=false;
 $("gameplayForm").addEventListener("input",()=>{gameplayDraft=true;});
-function renderGameplay(){if(gameplayDraft)return;$("gameplayForm").innerHTML=settingDefs.map(([k,label,type])=>type==="bool"?`<div class="setting toggle"><label><input type="checkbox" data-g="${k}" ${state.gameplay[k]!==false?"checked":""}> ${label}</label></div>`:`<div class="setting"><label>${label}<input type="number" step="any" data-g="${k}" value="${Number(state.gameplay[k]??0)}"></label></div>`).join("");}
-$("saveGameplayBtn").addEventListener("click",async()=>{const patch={};document.querySelectorAll("[data-g]").forEach(el=>patch[el.dataset.g]=el.type==="checkbox"?el.checked:Number(el.value));await call("gameplay",{patch});gameplayDraft=false;alert("Paramètres enregistrés.");});
+const ruleGroups = [
+  ["Actions autorisées", settingDefs.slice(0,8)], ["Niveaux et primes", settingDefs.slice(8,11)],
+  ["Captures et classement", settingDefs.slice(11,18)], ["Sabotage et duels", settingDefs.slice(18)]
+];
+function renderGameplay() {
+  if (gameplayDraft) return;
+  const form = $("gameplayForm");
+  const expanded = new Set([...form.querySelectorAll("details[open]")].map(d => d.dataset.group));
+  form.innerHTML = ruleGroups.map(([title,fields]) => {
+    const controls = fields.map(([k,label,type]) => type === "bool"
+      ? `<div class="setting toggle"><label><input type="checkbox" data-g="${k}" ${state.gameplay[k]!==false?"checked":""}> ${label}</label></div>`
+      : `<div class="setting"><label>${label}<input type="number" step="any" min="0" required data-g="${k}" value="${Number(state.gameplay[k]??0)}"></label></div>`).join("");
+    return `<details data-group="${title}" ${expanded.has(title)?"open":""}><summary>${title}</summary><div class="rule-fields">${controls}</div></details>`;
+  }).join("");
+}
+function readGameplayForm() {
+  return Object.fromEntries([...$("gameplayForm").querySelectorAll("[data-g]")].map(el =>
+    [el.dataset.g, el.type === "checkbox" ? el.checked : el.valueAsNumber]));
+}
+function validateGameplayForm() {
+  const invalid = $("gameplayForm").querySelector(":invalid");
+  if (invalid) {
+    invalid.closest("details").open = true;
+    invalid.reportValidity();
+  }
+  return !invalid;
+}
+$("saveGameplayBtn").addEventListener("click", async () => {
+  if (!validateGameplayForm()) return;
+  await call("gameplay",{patch:readGameplayForm()});
+  gameplayDraft=false;
+  alert("Paramètres enregistrés.");
+});
 let sessionDraft=false;
 $("sessionForm").addEventListener("input",()=>{sessionDraft=true;});
 function renderSettingsSession(){if(!state.session || sessionDraft)return;const f=$("sessionForm");f.elements.name.value=state.session.name||"";f.elements.capacity.value=state.session.capacity||100;f.elements.hunterTarget.value=state.session.hunterTarget??20;const active=state.session.activeGangIds||state.gangs.map(g=>g.id);f.querySelectorAll('input[name="gang"]').forEach(c=>c.checked=active.includes(c.value));}
-$("sessionForm").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,activeGangIds=[...f.querySelectorAll('input[name="gang"]:checked')].map(x=>x.value);await call("session",{patch:{name:f.elements.name.value,capacity:Number(f.elements.capacity.value),hunterTarget:Number(f.elements.hunterTarget.value),activeGangIds}});sessionDraft=false;});
+function readSessionForm() {
+  const f=$("sessionForm");
+  return {name:f.elements.name.value, capacity:f.elements.capacity.valueAsNumber,
+    hunterTarget:f.elements.hunterTarget.valueAsNumber,
+    activeGangIds:[...f.querySelectorAll('input[name="gang"]:checked')].map(x=>x.value)};
+}
+$("sessionForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  await call("session",{patch:readSessionForm()});
+  sessionDraft=false;
+});
 function renderPhaseControls() {
   const locked = ["ended","resetting"].includes(state.session?.status);
+  $("playerCardsPdf").disabled = locked;
   document.querySelectorAll("[data-status],#sessionForm button,#saveGameplayBtn,#announceForm button,#missionConfigList button,#contentEditors button,#liveMissions button").forEach(button=>button.disabled=locked);
 }
 
-async function newGame() {
+async function newGame(useForm = false) {
   if (!state.sessionId || !state.session) return;
   const key = "wanted.reset." + state.sessionId;
   let previous;
@@ -137,10 +180,17 @@ async function newGame() {
   }
   operationId ||= crypto.randomUUID();
   const data = {confirm:"RESET",sessionId:state.sessionId,expectedResetVersion,operationId};
+  if (useForm && !retrying) {
+    data.sessionSettings = readSessionForm();
+    if (gameplayDraft) data.gameplaySettings = readGameplayForm();
+  }
   sessionStorage.setItem(key,JSON.stringify(data));
   await call("reset",data,"Préparation d’une nouvelle partie...");
   sessionStorage.removeItem(key);
   sessionDraft=false;
+  gameplayDraft=false;
+  renderSettingsSession();
+  renderGameplay();
   alert("Nouvelle partie prête. Le statut est maintenant Préparation.");
 }
 $("resetSessionBtn").addEventListener("click",async()=>{
@@ -148,7 +198,29 @@ $("resetSessionBtn").addEventListener("click",async()=>{
   if (prompt("Tapez exactement RESET pour confirmer")==="RESET") await newGame();
 });
 $("newSessionBtn").addEventListener("click",async()=>{
-  if (confirm("Préparer une nouvelle partie ? Les joueurs, missions, duels, classements et le journal seront remis à zéro.")) await newGame();
+  if (state.session?.status !== "resetting" && (!$("sessionForm").reportValidity() || !validateGameplayForm())) return;
+  if (confirm("Créer une nouvelle partie avec ces réglages ? Les joueurs, missions, duels, classements et le journal de la partie précédente seront effacés.")) await newGame(true);
+});
+
+$("playerCardsPdf").addEventListener("click", async event => {
+  if (sessionDraft || gameplayDraft) return alert("Enregistrez les paramètres de la partie avant de télécharger les cartes.");
+  if (!state.sessionId || !state.session) return alert("Attendez le chargement de la partie.");
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    const { data } = await call("printQr", {format:"player-pdf", sessionId:state.sessionId}, "Création des cartes joueurs…");
+    const bytes = Uint8Array.from(atob(data.pdf), c => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], {type:"application/pdf"}));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `WANTED-${String(data.name).replace(/[^\p{L}\p{N}-]+/gu, "-")}-${data.count}-cartes.pdf`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
+  } finally {
+    button.disabled = false;
+  }
 });
 
 $("printQrBtn").addEventListener("click", async () => {

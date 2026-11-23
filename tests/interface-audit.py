@@ -41,6 +41,7 @@ export function onSnapshot(path, ...args) {
 }
 export const httpsCallable = (_, name) => async (data) => {
   window.calls.push(name); window.requests.push({name, data});
+  if (name === 'orgaPrintQr' && data?.format === 'player-pdf') return {data:{pdf:btoa('%PDF-1.7'),name:'Convoi',count:30}};
   if (name === 'orgaPrintQr') return {data:{html:'<!doctype html><h1>Planches de test</h1>'}};
   if (name === 'claimCharacter') throw new Error('Cette carte est déjà utilisée.');
   return {data: {ok: true}};
@@ -72,7 +73,7 @@ def open_page(browser, docs, url="/", organizer=False, missing_decoder=False):
     init += "window.user={uid:'audit', email:" + json.dumps("gkerckhofs@gmail.com" if organizer else "") + ", emailVerified:true, getIdToken:async()=>''};"
     context.add_init_script(init)
     page = context.new_page()
-    page.goto("http://wanted.test" + url)
+    page.goto("https://wanted.test" + url)
     return page
 
 
@@ -216,6 +217,29 @@ def audit(browser):
     assert page.evaluate("window.calls.includes('orgaPrintQr')")
     assert popup.value.url.startswith("blob:")
     results["Planches QR organisateur"] = "La planche reçue s’ouvre dans un onglet séparé."
+    page.context.close()
+    page = open_page(browser, {"config/activeSession":{"sessionId":"session"},
+        "sessions/session":{"status":"ended","capacity":20,"hunterTarget":4,"activeGangIds":["coyotes"]},
+        "config/gameplay":{"escapeBonus":15}}, "/orga.html", organizer=True)
+    page.locator('[data-tab="settings"]').click()
+    assert page.locator("#tab-live [data-status]").count() == 3
+    assert page.locator("#tab-settings #newSessionBtn").count() == 1
+    for width in [390,1280]:
+        page.set_viewport_size({"width":width,"height":900})
+        assert page.locator("#tab-settings").evaluate("(e)=>e.scrollWidth<=e.clientWidth")
+    page.locator('[name="capacity"]').fill("30")
+    page.locator('[data-group="Captures et classement"] summary').click()
+    page.locator('[data-g="escapeBonus"]').fill("7")
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.locator("#newSessionBtn").click()
+    page.wait_for_function("window.requests.some(r=>r.name==='orgaResetSession')")
+    sent = page.evaluate("window.requests.find(r=>r.name==='orgaResetSession').data")
+    assert sent["sessionSettings"]["capacity"] == 30 and sent["gameplaySettings"]["escapeBonus"] == 7
+    emit(page, "sessions/session", {"status":"preparation","name":"Convoi","capacity":30,"hunterTarget":4})
+    with page.expect_download() as downloaded:
+        page.locator("#playerCardsPdf").click()
+    assert downloaded.value.suggested_filename == "WANTED-Convoi-30-cartes.pdf"
+    results["Configuration et cartes PDF"] = "Réglages saisis après clôture, création, téléchargement et affichage bureau/mobile."
     page.context.close()
     return results
 

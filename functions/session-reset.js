@@ -4,7 +4,7 @@ const { FieldPath, FieldValue } = require("firebase-admin/firestore");
 
 const pageSize = 200;
 
-async function resetActiveSession(db, request) {
+async function resetActiveSession(db, request, prepare) {
   const operationId = request.operationId ?? randomUUID();
   if (typeof operationId !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(operationId)) {
     throw new HttpsError("invalid-argument", "Identifiant de remise à zéro invalide.");
@@ -31,7 +31,10 @@ async function resetActiveSession(db, request) {
     if (snap.get("status") === "resetting" && activeId !== id) {
       throw new HttpsError("failed-precondition", "Une remise à zéro est déjà en cours. Reprenez-la.");
     }
-    tx.update(session, { status: "resetting", resetOperationId: id });
+    if (snap.get("status") !== "resetting") {
+      const settings = prepare ? await prepare(tx, snap) : {};
+      tx.update(session, { ...settings, status: "resetting", resetOperationId: id });
+    }
     return { session, receipt, id, version };
   });
   if (lock.finished !== undefined) return { ok: true, resetVersion: lock.finished };
