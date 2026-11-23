@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#2b2118">
+  <title>WANTED! — Hot Spring</title>
+  <link rel="stylesheet" href="/styles.css?v=0843">
+</head>
+<body>
+  <div id="loader" class="loader active" aria-live="polite">
+    <div class="star">★</div>
+    <div id="loaderText">Ouverture du registre...</div>
+  </div>
+
+  <main class="app-shell">
+    <header class="masthead compact-masthead">
+      <div class="eyebrow">WESTERN CITY • HOT SPRING</div>
+      <h1>WANTED!</h1>
+      <p>Faites-vous un nom. Gardez votre tête.</p>
+    </header>
+
+    <section id="statusCard" class="paper-card status-card compact-status">
+      <div><strong>Connexion</strong><span id="statusText">Connexion à Firebase...</span></div>
+      <button id="claimScanBtn" type="button" class="secondary hidden">Scanner ma carte</button>
+    </section>
+
+    <section id="noticeCard" class="paper-card notice-card hidden">
+      <div class="eyebrow">NOUVELLE</div>
+      <h2 id="noticeTitle">—</h2>
+      <p id="noticeText"></p>
+    </section>
+
+    <section id="globalAnnouncement" class="paper-card global-announcement hidden"><div class="eyebrow">GAZETTE DE HOT SPRING</div><h2 id="globalAnnouncementTitle">Annonce</h2><p id="globalAnnouncementText"></p></section>
+
+    <section id="playerView" class="hidden">
+      <!-- ===================== MISSIONS ===================== -->
+      <section id="screenMissions" class="app-screen active-screen" data-screen="missions">
+        <article class="paper-card identity-card">
+          <div class="eyebrow">VOTRE IDENTITÉ</div>
+          <h2 id="nickname">—</h2>
+          <div id="roleBadge" class="badge">—</div>
+          <div id="gangBadge" class="gang-badge hidden">—</div>
+
+          <div id="recognitionBlock" class="recognition hidden">
+            <div class="label">SIGNAUX DE VOTRE BANDE</div>
+            <p><strong>Approche :</strong> <span id="phraseQuestion"></span></p>
+            <p><strong>Confirmation :</strong> <span id="phraseAnswer"></span></p>
+            <p><strong>Geste :</strong> <span id="recognitionGesture"></span></p>
+          </div>
+        </article>
+
+        <article id="journalPanel" class="paper-card journal-card">
+          <div class="section-title journal-head">
+            <div><div class="eyebrow">GAZETTE & ACTIVITÉ</div><h2>Journal de Hot Spring</h2></div>
+          </div>
+          <ol id="journalList" class="journal-list"><li class="journal-empty">Rien à signaler pour le moment.</li></ol>
+        </article>
+
+        <article id="banditPanel" class="paper-card hidden">
+          <div class="bounty-hero">
+            <div class="eyebrow">PRIME SUR VOTRE TÊTE</div>
+            <div class="bounty-line"><strong id="bountyValue">$0</strong><span id="bountyDelta" class="bounty-delta hidden"></span></div>
+            <p>Votre butin est votre prime. Plus elle monte, plus votre légende grandit… et plus vous valez cher.</p>
+          </div>
+          <button id="requestMissionBtn" class="mission-request-btn" type="button">Nouvelle mission</button>
+          <p id="tierHint" class="small-note"></p>
+          <section class="bandit-duel-box">
+            <div class="duel-mini-emblem" aria-hidden="true"><img src="/assets/ui/revolvers-croises.png" alt=""></div>
+            <div class="eyebrow">FACE-À-FACE</div>
+            <h3>Provoquer un duel</h3>
+            <p class="small-note">Scannez la carte d’un joueur. Le duel ne révèle jamais son rôle. Le vainqueur peut lui voler une petite somme.</p>
+            <button id="banditDuelScanBtn" type="button" class="secondary">SCANNER L’ADVERSAIRE</button>
+          </section>
+        </article>
+
+        <article id="participationPanel" class="paper-card hidden">
+          <div class="eyebrow">COUP EN COURS</div>
+          <h2>Vous êtes complice</h2>
+          <p id="participationText"></p>
+          <p class="small-note">Votre rôle et votre bande restent secrets pour le porteur du coup. Il peut vous envoyer récupérer un objet ou reconnaître un lieu : votre scan compte pour toute l'équipe.</p>
+          <button id="participationScanBtn" class="big-action scan-action" type="button">SCANNER POUR LE COUP</button>
+        </article>
+
+        <article id="missionPanel" class="paper-card hidden">
+          <div class="eyebrow">ORDRE DU CHEF</div>
+          <div id="missionHero" class="hero-image hidden"><img id="missionHeroImg" src="" alt="Illustration de mission"></div>
+          <h2 id="missionTitle">Mission</h2>
+          <div id="missionStateBadge" class="mission-state state-preparation">EN PRÉPARATION</div>
+          <p id="missionIntro"></p>
+
+          <div class="loot-grid">
+            <div>
+              <span class="label">Butin total</span>
+              <strong id="missionLoot">$0</strong>
+            </div>
+            <div>
+              <span class="label">Part par participant</span>
+              <strong id="missionShare">$0</strong>
+            </div>
+          </div>
+
+          <h3>À trouver</h3>
+          <ul id="missionItems" class="check-list"></ul>
+
+          <h3>Votre équipe</h3>
+          <p id="missionAccompliceHelp"></p>
+          <ul id="participantList" class="participant-list"></ul>
+
+          <form id="recruitForm" class="recruit-form">
+            <label for="recruitNickname">Surnom du complice</label>
+            <input id="recruitNickname" type="text" placeholder="Ex. Lucky" autocomplete="off">
+            <button type="submit">Préparer le recrutement</button>
+          </form>
+
+          <div id="pendingRecruitCard" class="pending-card hidden">
+            <strong id="pendingRecruitText"></strong>
+            <p>Scannez maintenant sa carte personnage avec ce téléphone.</p>
+            <button id="scanRecruitBtn" type="button">SCANNER LA CARTE</button>
+            <button id="cancelRecruitBtn" class="secondary" type="button">Annuler</button>
+          </div>
+<button id="missionScanBtn" class="big-action scan-action" type="button">SCANNER UN QR DE MISSION</button>
+
+          <h3>Rendez-vous</h3>
+          <ol id="missionPlaces" class="check-list"></ol>
+
+          <div class="progress-track" aria-label="Progression mission">
+            <div id="missionProgress" class="progress-fill"></div>
+          </div>
+          <div id="missionProgressText" class="progress-text">0 %</div>
+
+          <button id="resolveMissionBtn" class="big-action hidden" type="button">TENTER LE COUP</button>
+
+          <section id="sabotagePanel" class="sabotage-box hidden">
+            <div class="eyebrow">TRAHISON !</div>
+            <h3>Le coup a été saboté.</h3>
+            <p>Au moins un chasseur de primes s'est infiltré parmi vos complices.</p>
+            <p><strong>Qui vous a trahis ?</strong></p>
+            <div id="suspectButtons" class="suspect-buttons"></div>
+            <p class="small-note">Une seule accusation. Choisissez bien.</p>
+          </section>
+
+          <button id="abandonMissionBtn" class="danger secondary" type="button">Abandonner ce coup</button>
+</article>
+
+        <article id="hunterPanel" class="paper-card hidden">
+          <div class="hunter-money">
+            <span class="label">Gains de chasse</span>
+            <strong id="hunterEarnings">$0</strong>
+          </div>
+
+          <div class="section-title">
+            <div>
+              <div class="eyebrow">CIBLES ACTUELLES</div>
+              <h2>Most Wanted</h2>
+            </div>
+          </div>
+
+          <ol id="wantedList" class="wanted-list">
+            <li>Aucune prime pour le moment.</li>
+          </ol>
+
+          <section class="capture-box">
+            <div class="eyebrow">CAPTURER UNE CIBLE</div>
+            <p>Vous devez connaître son surnom exact avant de pouvoir tenter votre chance.</p>
+
+            <form id="captureForm">
+              <label for="captureNickname">Surnom de la cible</label>
+              <input id="captureNickname" type="text" placeholder="Ex. Mad Dog" autocomplete="off">
+              <button type="submit">Préparer la capture</button>
+            </form>
+
+            <div id="pendingCaptureCard" class="pending-card hidden">
+              <strong id="pendingCaptureText"></strong>
+              <p>Scannez maintenant la carte personnage de votre cible.</p>
+              <button id="scanCaptureBtn" type="button">SCANNER LA CIBLE</button>
+              <button id="cancelCaptureBtn" class="secondary" type="button">Annuler</button>
+            </div>
+<p class="small-note"><strong>Tentatives autorisées contre la même cible : <span data-game-rule="maxCaptureAttemptsPerTarget">1</span>.</strong> Une tentative est consommée dès que le duel commence, victoire ou défaite.</p>
+          </section>
+        </article>
+
+
+
+
+      </section>
+
+      <!-- ===================== WANTED ===================== -->
+      <section id="screenWanted" class="app-screen hidden" data-screen="wanted">
+        <article class="paper-card hall-card">
+          <div class="section-title">
+            <div>
+              <div class="eyebrow">WANTED!</div>
+              <h2>Hall of Fame</h2>
+            </div>
+          </div>
+          <p class="small-note">Ici, tout est vivant : une capture fait tomber la prime d'un hors-la-loi à $0 et retire exactement le même montant à sa bande.</p>
+
+          <div class="hall-tabs" role="tablist" aria-label="Classements">
+            <button class="hall-tab active" data-hall="gangs" type="button">Bandes</button>
+            <button class="hall-tab" data-hall="bandits" type="button">Hors-la-loi</button>
+            <button class="hall-tab hidden" data-hall="hunters" type="button">Chasseurs</button>
+          </div>
+
+          <section id="hallGangs" class="hall-panel">
+            <h3>Réputation des bandes</h3>
+            <div id="gangBoard" class="gang-board"></div>
+          </section>
+
+          <section id="hallBandits" class="hall-panel hidden">
+            <h3 id="hallBanditTitle">Most Wanted — Top 15</h3>
+            <p class="small-note">Classement par prime actuelle. À $0, vous redevenez un anonyme.</p>
+            <ol id="hallBanditList" class="wanted-list"></ol>
+          </section>
+
+          <section id="hallHunters" class="hall-panel hidden">
+            <h3>Chasseurs de primes</h3>
+            <p class="small-note">Classement par gains cumulés encaissés.</p>
+            <ol id="hallHunterList" class="wanted-list"></ol>
+          </section>
+        </article>
+      </section>
+
+      <!-- ===================== REGLES ===================== -->
+      <section id="screenRules" class="app-screen hidden" data-screen="rules">
+        <article class="paper-card rules-card">
+          <div class="eyebrow">COMMENT JOUER</div>
+          <h2>Les règles</h2>
+
+          <div class="rule-block common-rules">
+            <h3>WANTED! en 30 secondes</h3>
+            <p>Votre surnom est votre seule identité de jeu. Parlez, mentez, négociez, écoutez les rumeurs et retenez les surnoms : l'information vaut de l'or à Hot Spring.</p>
+            <p>Les QR servent à confirmer les actions importantes. L'application ne révèle jamais inutilement le rôle ou la bande d'un autre joueur.</p>
+          </div>
+
+          <div id="banditRules" class="role-rules hidden">
+            <div class="rules-role-title">HORS-LA-LOI</div>
+            <div class="rule-block important-rule"><strong>1. Retrouvez les membres de votre bande.</strong><p>Vous possédez trois signaux secrets. La <strong>phrase d’approche</strong> sert à tester discrètement quelqu’un. Un vrai membre répond avec la <strong>phrase de confirmation</strong>. Le <strong>geste de reconnaissance</strong> est la dernière vérification visuelle. Utilisez les trois avant d’accorder votre confiance.</p></div>
+            <div class="rule-block"><strong>2. Faites monter votre prime.</strong><p>Réussissez des missions. Votre part de butin devient directement votre prime. Il n'existe pas de score séparé.</p></div>
+            <div class="rule-block"><strong>3. Votre bande vit de vos primes.</strong><p>Le score de votre bande est la somme des primes actuelles de ses membres. Aider un bandit d'une autre bande peut donc aussi faire progresser votre propre bande.</p></div>
+            <div class="rule-block"><strong>4. Recrutez et déléguez.</strong><p>Encodez le surnom d'un complice puis scannez sa carte. Il peut appartenir à votre bande, à une bande rivale… ou être un chasseur infiltré. Une fois recruté, <strong>chaque complice peut scanner les objets et les lieux à votre place</strong> : répartissez-vous le travail et envoyez la bonne personne au bon endroit.</p></div>
+            <div class="rule-block"><strong>5. Sabotage.</strong><p>Si un chasseur s'est infiltré, le coup échoue. Vous devez accuser un complice. Bonne accusation : les bandits récupèrent <span id="ruleRecoveryPct">50</span> % de leur part. Mauvaise accusation : $0.</p></div>
+            <div class="rule-block"><strong>6. Plus vous êtes célèbre, plus vous êtes rentable.</strong><p>Votre prime apparaît dans le Most Wanted. Un chasseur doit connaître votre surnom puis scanner votre vraie carte pour déclencher un duel.</p></div>
+            <div class="rule-block"><strong>7. Provoquez un duel de saloon.</strong><p>Scannez la carte d’un autre joueur pour lancer un duel à 0–0. Premier à <span id="ruleBanditDuelWinScore">2</span>. Le duel <strong>ne révèle pas son rôle</strong>. Les deux joueurs doivent se déclarer prêts avant le dégainage. Le vainqueur vole jusqu’à $<span id="ruleBanditDuelStake">10</span> à son adversaire. Si deux hors-la-loi de bandes différentes s’affrontent, la réputation se déplace avec l’argent.</p></div>
+            <div class="rule-block"><strong>8. Duel de capture.</strong><p>TIR bat FEINTE, FEINTE bat ESQUIVE, ESQUIVE bat TIR. Le chasseur démarre à <span data-game-rule="hunterStartScore">1</span> point(s). Gagnez <span data-game-rule="banditEscapeWinScore">2</span> manches pour vous échapper.</p></div>
+            <div class="rule-block"><strong>9. Si vous êtes capturé.</strong><p>Le chasseur empoche toute votre prime. Vous retombez à $0, votre bande perd le même montant et vous disparaissez du classement. Vous bénéficiez ensuite de <span id="ruleProtectionMin">15</span> minutes de protection.</p></div>
+          </div>
+
+          <div id="hunterRules" class="role-rules hidden">
+            <div class="rules-role-title">CHASSEUR DE PRIMES</div>
+            <div class="rule-block"><strong>1. Chassez les surnoms.</strong><p>Le Most Wanted affiche les surnoms et les primes. À vous de découvrir qui se cache derrière chaque surnom.</p></div>
+            <div class="rule-block"><strong>2. Une capture exige une vraie identification.</strong><p>Encodez le surnom exact puis scannez la carte de la personne. Un mauvais scan ne révèle pas sa véritable identité. <strong>Un bandit peut être traqué même s’il participe déjà à une mission.</strong></p></div>
+            <div class="rule-block important-rule"><strong>3. Tentatives de capture.</strong><p>Vous disposez de <span id="ruleAttempts">1</span> tentative(s) de capture contre le même personnage pendant toute la soirée. Dès que le duel commence, cette tentative est consommée, que vous gagniez ou perdiez. Un mauvais scan ou une cible encore protégée ne la consomme pas.</p></div>
+            <div class="rule-block"><strong>4. Le duel de capture.</strong><p>Après confirmation de la bonne cible, les deux joueurs doivent se déclarer prêts. Le duel commence à <span data-game-rule="hunterStartScore">1</span>–0 pour vous. Atteignez <span data-game-rule="hunterWinScore">2</span> points pour capturer votre cible. Le bandit doit atteindre <span data-game-rule="banditEscapeWinScore">2</span> points pour fuir.</p></div>
+            <div class="rule-block"><strong>5. Encaissez la prime.</strong><p>En cas de victoire, vous empochez toute la prime actuelle du bandit. Sa prime retombe à $0 et sa bande perd exactement le même montant.</p></div>
+            <div class="rule-block"><strong>6. Infiltrez les coups.</strong><p>Vous pouvez être recruté comme complice sans que votre rôle soit révélé. Votre présence sabote le coup. Si les bandits accusent la mauvaise personne, vous gagnez votre récompense de sabotage.</p></div>
+            <div class="rule-block"><strong>7. Après un sabotage.</strong><p>Vous devez attendre <span id="ruleSabotageCooldown">15</span> minutes avant de pouvoir rejoindre un nouveau coup.</p></div>
+            <div class="rule-block"><strong>8. Gardez votre couverture.</strong><p>Si un hors-la-loi vous provoque en duel de saloon, vous répondez normalement. Le duel ne révèle pas que vous êtes chasseur. Si vous perdez, la somme volée est retirée de vos gains ; si vous gagnez, elle s’ajoute à vos gains.</p></div>
+            <div class="rule-block"><strong>9. Votre classement.</strong><p>Le classement des chasseurs et de leurs gains est révélé à la fin de la partie.</p></div>
+          </div>
+        </article>
+      </section>
+
+        <article id="duelPanel" class="paper-card duel-card hidden">
+          <div class="duel-emblem" aria-hidden="true"><img src="/assets/ui/revolvers-croises.png" alt=""></div>
+          <div class="eyebrow duel-eyebrow">DUEL</div>
+          <h2 id="duelTitle">Face-à-face</h2>
+          <p id="duelSubtitle"></p>
+
+          <div class="duel-score">
+            <div>
+              <span id="hunterDuelName">Chasseur</span>
+              <strong id="hunterDuelScore">1</strong>
+            </div>
+            <div class="duel-vs">VS</div>
+            <div>
+              <span id="banditDuelName">Bandit</span>
+              <strong id="banditDuelScore">0</strong>
+            </div>
+          </div>
+
+          <p id="lastRoundText" class="duel-round-result"></p>
+
+          <button id="duelInlineReadyBtn" class="duel-inline-ready hidden" type="button">PRÊT À DÉGAINER</button>
+
+          <div id="duelMoves" class="duel-moves">
+            <button type="button" data-move="shoot"><img src="/assets/duel/tir.webp" alt="Tir"><span>TIR</span></button>
+            <button type="button" data-move="feint"><img src="/assets/duel/feinte.webp" alt="Feinte"><span>FEINTE</span></button>
+            <button type="button" data-move="dodge"><img src="/assets/duel/esquive.webp" alt="Esquive"><span>ESQUIVE</span></button>
+          </div>
+
+          <p class="duel-rule">TIR bat FEINTE • FEINTE bat ESQUIVE • ESQUIVE bat TIR</p>
+          <p id="duelWaiting" class="small-note"></p>
+        </article>
+
+      <nav class="bottom-nav" aria-label="Navigation principale">
+        <button class="nav-btn active" data-nav="missions" type="button"><span class="nav-icon">★</span><span>MISSIONS</span></button>
+        <button class="nav-btn" data-nav="wanted" type="button"><span class="nav-icon">$</span><span>WANTED</span></button>
+        <button class="nav-btn" data-nav="rules" type="button"><span class="nav-icon">?</span><span>RÈGLES</span></button>
+      </nav>
+    </section>
+  </main>
+
+  <div id="westernToast" class="western-toast hidden" role="status" aria-live="polite">
+    <div class="western-toast-pin">★</div>
+    <div class="western-toast-copy">
+      <div id="westernToastTitle" class="western-toast-title">NOUVELLE DE HOT SPRING</div>
+      <div id="westernToastText" class="western-toast-text"></div>
+    </div>
+    <button id="westernToastClose" class="western-toast-close" type="button" aria-label="Fermer">×</button>
+  </div>
+
+  <div id="westernConfirm" class="western-confirm hidden" role="dialog" aria-modal="true" aria-labelledby="westernConfirmTitle">
+    <div class="western-confirm-card">
+      <div class="eyebrow">TÉLÉGRAMME DE HOT SPRING</div>
+      <h2 id="westernConfirmTitle">Confirmer</h2>
+      <p id="westernConfirmText"></p>
+      <div class="western-confirm-actions">
+        <button id="westernConfirmCancel" class="secondary" type="button">ANNULER</button>
+        <button id="westernConfirmOk" type="button">CONFIRMER</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="duelIntroModal" class="duel-intro-modal hidden" role="dialog" aria-modal="true" aria-labelledby="duelIntroTitle">
+    <div id="duelIntroCard" class="duel-intro-card">
+      <div id="duelIntroEyebrow" class="eyebrow">DUEL ENGAGÉ</div>
+      <img class="duel-intro-image" src="/assets/ui/revolvers-croises.png" alt="Deux revolvers croisés">
+      <h2 id="duelIntroTitle">PRÉPAREZ-VOUS À DÉGAINER</h2>
+      <div id="duelCountdown" class="duel-countdown hidden">3</div>
+      <p id="duelIntroText"></p>
+      <button id="duelReadyBtn" type="button">PRÊT À DÉGAINER</button>
+      <p id="duelReadyStatus" class="small-note"></p>
+    </div>
+  </div>
+
+  <div id="duelResultModal" class="duel-result-modal hidden" role="dialog" aria-modal="true" aria-labelledby="duelResultTitle">
+    <div id="duelResultCard" class="duel-result-card">
+      <div class="eyebrow">LE PLOMB A PARLÉ</div>
+      <img class="duel-result-image" src="/assets/ui/revolvers-croises.png" alt="Deux revolvers croisés">
+      <h2 id="duelResultTitle">Résultat du duel</h2>
+      <div id="duelResultAmount" class="duel-result-amount hidden"></div>
+      <p id="duelResultText"></p>
+      <button id="duelResultClose" type="button">CONTINUER</button>
+    </div>
+  </div>
+
+  <div id="scannerModal" class="scanner-modal hidden" role="dialog" aria-modal="true">
+    <div class="scanner-sheet">
+      <div class="scanner-head"><div><div class="eyebrow">SCANNER</div><h2 id="scannerTitle">QR WANTED!</h2></div><button id="closeScannerBtn" class="secondary" type="button">FERMER</button></div>
+      <div id="qrReader" class="qr-reader"></div>
+      <p id="scannerMessage" class="small-note">Autorisez l’accès à la caméra puis placez le QR dans le cadre.</p>
+      <label class="file-scan">Ou choisir une photo du QR<input id="qrFileInput" type="file" accept="image/*"></label>
+    </div>
+  </div>
+  <script src="/vendor/html5-qrcode.min.js"></script>
+  <script type="module" src="/app.js?v=0847"></script>
+</body>
+</html>

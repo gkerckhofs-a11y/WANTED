@@ -1,0 +1,62 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isOrga() {
+      return signedIn()
+        && request.auth.token.get("email_verified", false) == true
+        && request.auth.token.get("email", "") == "gkerckhofs@gmail.com";
+    }
+
+    match /config/activeSession { allow read: if signedIn(); allow write: if false; }
+    match /config/gameplay { allow read: if signedIn(); allow write: if false; }
+    match /config/orga { allow read: if isOrga(); allow write: if false; }
+    match /config/{doc} { allow read: if isOrga(); allow write: if false; }
+
+    match /gangs/{gangId} { allow read: if isOrga(); allow write: if false; }
+    match /characters/{characterId} { allow read: if isOrga(); allow write: if false; }
+
+    match /items/{itemId} { allow read: if isOrga(); allow write: if false; }
+    match /places/{placeId} { allow read: if isOrga(); allow write: if false; }
+    match /missionTemplates/{missionId} { allow read: if isOrga(); allow write: if false; }
+    match /sessions/{sessionId} { allow read: if signedIn(); allow write: if false; }
+
+    match /players/{uid} {
+      allow read: if isOrga() || (signedIn() && request.auth.uid == uid);
+      allow create, update, delete: if false;
+    }
+
+    match /missions/{missionId} {
+      allow read: if isOrga() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    function isFinalHunterBoard() {
+      let sessionId = get(/databases/$(database)/documents/config/activeSession).data.sessionId;
+      return resource.data.sessionId == sessionId
+        && get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == "ended";
+    }
+    match /publicBoards/{boardId} {
+      allow read: if signedIn() && (boardId != "hunters" || isOrga() || isFinalHunterBoard());
+      allow write: if false;
+    }
+    match /characterClaims/{claimId} { allow read: if isOrga(); allow write: if false; }
+
+    match /duels/{duelId} {
+      // Capture duels and saloon duels do not have the same participant fields.
+      // Check key existence before reading it, otherwise a missing field can deny the whole read.
+      allow read: if isOrga() || (signedIn() && (
+        (resource.data.keys().hasAny(["hunterUid"]) && resource.data.hunterUid == request.auth.uid) ||
+        (resource.data.keys().hasAny(["banditUid"]) && resource.data.banditUid == request.auth.uid) ||
+        (resource.data.keys().hasAny(["player1Uid"]) && resource.data.player1Uid == request.auth.uid) ||
+        (resource.data.keys().hasAny(["player2Uid"]) && resource.data.player2Uid == request.auth.uid)
+      ));
+      allow write: if false;
+    }
+
+    match /duelChoices/{choiceId} { allow read: if isOrga(); allow write: if false; }
+    match /captureAttempts/{attemptId} { allow read: if isOrga(); allow write: if false; }
+    match /logs/{logId} { allow read: if isOrga(); allow write: if false; }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

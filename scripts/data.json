@@ -1,0 +1,551 @@
+{
+  "nicknames": [
+    "Poker Face",
+    "Mad Dog",
+    "Black Jack",
+    "Red Fox",
+    "Dead Eye",
+    "Lucky",
+    "Long Shot",
+    "Dusty",
+    "Rattler",
+    "Coyote Kid",
+    "High Noon",
+    "Silver Spur",
+    "Ace",
+    "Wild Card",
+    "Quick Draw",
+    "Sidewinder",
+    "Copperhead",
+    "Ghost",
+    "Smokey",
+    "Two Bits",
+    "Maverick",
+    "Rusty",
+    "Blue Moon",
+    "Lone Star",
+    "Hotshot",
+    "Sundown",
+    "Night Hawk",
+    "Crossfire",
+    "Snake Eyes",
+    "Double Down",
+    "Deadwood",
+    "Buckshot",
+    "Iron Hand",
+    "Bad Luck",
+    "Gold Dust",
+    "Whisky Shot",
+    "Rawhide",
+    "Tin Star",
+    "Black Powder",
+    "Cold Steel",
+    "Old Scratch",
+    "Half Pint",
+    "Red Rock",
+    "Big Sky",
+    "Moonshine",
+    "Six Gun",
+    "No Name",
+    "Rough Rider",
+    "Grizzly",
+    "Foxfire",
+    "Cactus",
+    "Dust Devil",
+    "High Stakes",
+    "Dry Gulch",
+    "Broken Arrow",
+    "Tombstone",
+    "Silver Tongue",
+    "Fast Hands",
+    "Last Chance",
+    "Dark Horse",
+    "Brass Knuckle",
+    "Firecracker",
+    "Blue Smoke",
+    "One Eye",
+    "Lockjaw",
+    "Longhorn",
+    "Night Train",
+    "Bad Penny",
+    "Coal Dust",
+    "Quick Silver",
+    "Black River",
+    "Red River",
+    "White Fang",
+    "Grey Wolf",
+    "Lucky Seven",
+    "Double Ace",
+    "Hangfire",
+    "Powder Keg",
+    "Short Fuse",
+    "Black Hat",
+    "Card Shark",
+    "Split Ace",
+    "Straight Flush",
+    "Full House",
+    "Four Aces",
+    "Ace High",
+    "High Roller",
+    "Low Down",
+    "Black Snake",
+    "Red Hand",
+    "Crooked Dice",
+    "Cold Deck",
+    "Old Crow",
+    "Iron Horse",
+    "Wildfire",
+    "Thunder",
+    "Lightning",
+    "Black Moon",
+    "Devil's Cut",
+    "Last Bullet"
+  ],
+  "gangs": [
+    {
+      "id": "rattlesnakes",
+      "name": "Rattlesnakes",
+      "color": "#b78a35",
+      "phraseQ": "Les serpents dorment-ils en hiver ?",
+      "phraseA": "Jamais dans le désert.",
+      "logoUrl": "",
+      "gesture": "Se gratter brièvement le nez avec l’index."
+    },
+    {
+      "id": "coyotes",
+      "name": "Coyotes",
+      "color": "#9a4935",
+      "phraseQ": "Les coyotes hurlent-ils à midi ?",
+      "phraseA": "Seulement quand la lune les écoute.",
+      "logoUrl": "",
+      "gesture": "Toucher brièvement le lobe de l’oreille droite."
+    },
+    {
+      "id": "scorpions",
+      "name": "Scorpions",
+      "color": "#617263",
+      "phraseQ": "Le désert pardonne-t-il ?",
+      "phraseA": "Jamais deux fois.",
+      "logoUrl": "",
+      "gesture": "Tapoter deux fois son poignet gauche."
+    },
+    {
+      "id": "vultures",
+      "name": "Vultures",
+      "color": "#4e5f78",
+      "phraseQ": "Les vautours attendent-ils ?",
+      "phraseA": "Toujours le bon moment.",
+      "logoUrl": "",
+      "gesture": "Passer lentement le pouce sous le menton."
+    }
+  ],
+  "items": [
+    {
+      "id": "dynamite",
+      "name": "Dynamite",
+      "category": "force",
+      "qrToken": "QR_OBJ_DYNAMITE",
+      "imageUrl": "/assets/objets/dynamite.webp",
+      "active": true
+    },
+    {
+      "id": "key",
+      "name": "Clé",
+      "category": "tool",
+      "qrToken": "QR_OBJ_CLE",
+      "imageUrl": "/assets/objets/cle.webp",
+      "active": true
+    },
+    {
+      "id": "whisky",
+      "name": "Whisky",
+      "category": "goods",
+      "qrToken": "QR_OBJ_WHISKY",
+      "imageUrl": "/assets/objets/whisky.webp",
+      "active": true
+    },
+    {
+      "id": "colt",
+      "name": "Colt",
+      "category": "force",
+      "qrToken": "QR_OBJ_COLT",
+      "imageUrl": "/assets/objets/colt.webp",
+      "active": true
+    },
+    {
+      "id": "cards",
+      "name": "Jeu de cartes",
+      "category": "evidence",
+      "qrToken": "QR_OBJ_CARTES",
+      "imageUrl": "/assets/objets/cartes.webp",
+      "active": true
+    },
+    {
+      "id": "gold",
+      "name": "Sac d'or",
+      "category": "goods",
+      "qrToken": "QR_OBJ_OR",
+      "imageUrl": "/assets/objets/sac-or.webp",
+      "active": true
+    },
+    {
+      "id": "horseshoe",
+      "name": "Fer à cheval",
+      "category": "tool",
+      "qrToken": "QR_OBJ_FER",
+      "imageUrl": "/assets/objets/fer-cheval.webp",
+      "active": true
+    },
+    {
+      "id": "telegram",
+      "name": "Télégramme",
+      "category": "information",
+      "qrToken": "QR_OBJ_TELEGRAMME",
+      "imageUrl": "/assets/objets/telegramme.webp",
+      "active": true
+    },
+    {
+      "id": "map",
+      "name": "Carte",
+      "category": "information",
+      "qrToken": "QR_OBJ_CARTE",
+      "imageUrl": "/assets/objets/carte.webp",
+      "active": true
+    },
+    {
+      "id": "file",
+      "name": "Lime",
+      "category": "tool",
+      "qrToken": "QR_OBJ_LIME",
+      "imageUrl": "/assets/objets/lime.webp",
+      "active": true
+    }
+  ],
+  "places": [
+    {
+      "id": "bank",
+      "name": "Banque",
+      "category": "money",
+      "qrToken": "QR_LIEU_BANQUE",
+      "imageUrl": "/assets/lieux/banque.webp",
+      "active": true
+    },
+    {
+      "id": "saloon",
+      "name": "Saloon",
+      "category": "commerce",
+      "qrToken": "QR_LIEU_SALOON",
+      "imageUrl": "/assets/lieux/saloon.webp",
+      "active": true
+    },
+    {
+      "id": "prison",
+      "name": "Prison",
+      "category": "authority",
+      "qrToken": "QR_LIEU_PRISON",
+      "imageUrl": "/assets/lieux/prison.webp",
+      "active": true
+    },
+    {
+      "id": "sheriff",
+      "name": "Bureau du shérif",
+      "category": "authority",
+      "qrToken": "QR_LIEU_SHERIF",
+      "imageUrl": "/assets/lieux/sheriff.webp",
+      "active": true
+    },
+    {
+      "id": "stagecoach",
+      "name": "Diligence",
+      "category": "transport",
+      "qrToken": "QR_LIEU_DILIGENCE",
+      "imageUrl": "/assets/lieux/diligence.webp",
+      "active": true
+    },
+    {
+      "id": "mine",
+      "name": "Mine",
+      "category": "resource",
+      "qrToken": "QR_LIEU_MINE",
+      "imageUrl": "/assets/lieux/mine.webp",
+      "active": true
+    },
+    {
+      "id": "generalstore",
+      "name": "General Store",
+      "category": "commerce",
+      "qrToken": "QR_LIEU_STORE",
+      "imageUrl": "/assets/lieux/general-store.webp",
+      "active": true
+    },
+    {
+      "id": "telegraph",
+      "name": "Télégraphe",
+      "category": "information",
+      "qrToken": "QR_LIEU_TELEGRAPHE",
+      "imageUrl": "/assets/lieux/telegraphe.webp",
+      "active": true
+    },
+    {
+      "id": "casino",
+      "name": "Casino",
+      "category": "money",
+      "qrToken": "QR_LIEU_CASINO",
+      "imageUrl": "/assets/lieux/casino.webp",
+      "active": true
+    },
+    {
+      "id": "cemetery",
+      "name": "Cimetière",
+      "category": "hideout",
+      "qrToken": "QR_LIEU_CIMETIERE",
+      "imageUrl": "/assets/lieux/cimetiere.webp",
+      "active": true
+    }
+  ],
+  "templates": [
+    {
+      "id": "theft",
+      "type": "theft",
+      "title": "Le vol",
+      "intro": "Un petit coup propre pour commencer à faire parler de vous.",
+      "objectCount": 1,
+      "placeCount": 1,
+      "accomplicesMin": 1,
+      "accomplicesMax": 2,
+      "accompliceRule": "any",
+      "allowedObjectCategories": [
+        "tool",
+        "goods",
+        "information",
+        "evidence"
+      ],
+      "allowedPlaceCategories": [
+        "commerce",
+        "money",
+        "resource",
+        "hideout"
+      ],
+      "imageUrl": "/assets/missions/vol.webp",
+      "active": true,
+      "tier": 1,
+      "sharePerPerson": 10
+    },
+    {
+      "id": "robbery",
+      "type": "robbery",
+      "title": "Le braquage",
+      "intro": "Votre chef veut un coup spectaculaire. Rassemblez les vôtres et frappez fort.",
+      "objectCount": 1,
+      "placeCount": 1,
+      "accomplicesMin": 3,
+      "accomplicesMax": 5,
+      "accompliceRule": "any",
+      "allowedObjectCategories": [
+        "force",
+        "tool"
+      ],
+      "allowedPlaceCategories": [
+        "money",
+        "commerce"
+      ],
+      "imageUrl": "/assets/missions/braquage.webp",
+      "active": true,
+      "tier": 3,
+      "sharePerPerson": 30
+    },
+    {
+      "id": "smuggling",
+      "type": "smuggling",
+      "title": "La contrebande",
+      "intro": "Une marchandise doit traverser Hot Spring sans trop attirer l’attention.",
+      "objectCount": 1,
+      "placeCount": 2,
+      "accomplicesMin": 1,
+      "accomplicesMax": 3,
+      "accompliceRule": "any",
+      "allowedObjectCategories": [
+        "goods"
+      ],
+      "allowedPlaceCategories": [
+        "commerce",
+        "transport",
+        "hideout"
+      ],
+      "imageUrl": "/assets/missions/contrebande.webp",
+      "active": true,
+      "tier": 2,
+      "sharePerPerson": 20
+    },
+    {
+      "id": "fencing",
+      "type": "fencing",
+      "title": "Le recel",
+      "intro": "Le butin brûle les doigts. Trouvez quelqu’un d’une autre bande pour le faire disparaître.",
+      "objectCount": 1,
+      "placeCount": 1,
+      "accomplicesMin": 1,
+      "accomplicesMax": 1,
+      "accompliceRule": "any",
+      "allowedObjectCategories": [
+        "goods",
+        "evidence"
+      ],
+      "allowedPlaceCategories": [
+        "commerce",
+        "money",
+        "hideout"
+      ],
+      "imageUrl": "/assets/missions/recel.webp",
+      "active": true,
+      "tier": 1,
+      "sharePerPerson": 10
+    },
+    {
+      "id": "sabotage",
+      "type": "sabotage",
+      "title": "Le sabotage",
+      "intro": "Un bon bandit sait qu’un accident bien placé vaut parfois mieux qu’un braquage.",
+      "objectCount": 1,
+      "placeCount": 1,
+      "accomplicesMin": 1,
+      "accomplicesMax": 3,
+      "accompliceRule": "any",
+      "allowedObjectCategories": [
+        "tool",
+        "force"
+      ],
+      "allowedPlaceCategories": [
+        "transport",
+        "authority",
+        "resource",
+        "information"
+      ],
+      "imageUrl": "/assets/missions/sabotage.webp",
+      "active": true,
+      "tier": 1,
+      "sharePerPerson": 10
+    },
+    {
+      "id": "escape",
+      "type": "escape",
+      "title": "L’évasion",
+      "intro": "Un ancien complice de votre chef doit retrouver la liberté.",
+      "objectCount": 1,
+      "placeCount": 1,
+      "accomplicesMin": 2,
+      "accomplicesMax": 4,
+      "accompliceRule": "any",
+      "allowedObjectCategories": [
+        "tool",
+        "information"
+      ],
+      "allowedPlaceCategories": [
+        "authority"
+      ],
+      "imageUrl": "/assets/missions/evasion.webp",
+      "active": true,
+      "tier": 2,
+      "sharePerPerson": 20
+    },
+    {
+      "id": "interception",
+      "type": "interception",
+      "title": "L’interception",
+      "intro": "Une information vous permet de tendre une embuscade au bon endroit.",
+      "objectCount": 1,
+      "placeCount": 2,
+      "accomplicesMin": 2,
+      "accomplicesMax": 4,
+      "accompliceRule": "any",
+      "allowedObjectCategories": [
+        "information"
+      ],
+      "allowedPlaceCategories": [
+        "transport",
+        "resource",
+        "commerce"
+      ],
+      "imageUrl": "/assets/missions/convoi.webp",
+      "active": true,
+      "tier": 3,
+      "sharePerPerson": 30
+    },
+    {
+      "id": "infiltration",
+      "type": "infiltration",
+      "title": "L’infiltration",
+      "intro": "Pour entrer sans éveiller les soupçons, il vous faut une couverture extérieure.",
+      "objectCount": 1,
+      "placeCount": 1,
+      "accomplicesMin": 1,
+      "accomplicesMax": 2,
+      "accompliceRule": "any",
+      "allowedObjectCategories": [
+        "evidence",
+        "information",
+        "tool"
+      ],
+      "allowedPlaceCategories": [
+        "authority",
+        "money",
+        "information"
+      ],
+      "imageUrl": "/assets/missions/pillage.webp",
+      "active": true,
+      "tier": 2,
+      "sharePerPerson": 20
+    },
+    {
+      "id": "frameup",
+      "type": "frameup",
+      "title": "Le coup monté",
+      "intro": "Un objet compromettant et un bon mensonge peuvent faire beaucoup de dégâts.",
+      "objectCount": 1,
+      "placeCount": 1,
+      "accomplicesMin": 1,
+      "accomplicesMax": 2,
+      "accompliceRule": "any",
+      "allowedObjectCategories": [
+        "evidence",
+        "force",
+        "information"
+      ],
+      "allowedPlaceCategories": [
+        "authority",
+        "commerce",
+        "hideout"
+      ],
+      "imageUrl": "/assets/missions/rancon.webp",
+      "active": true,
+      "tier": 3,
+      "sharePerPerson": 30
+    },
+    {
+      "id": "bigscore",
+      "type": "bigscore",
+      "title": "Le grand coup",
+      "intro": "Le coup qui fera de votre bande une légende. Il faudra du matériel, des bras et du cran.",
+      "objectCount": 2,
+      "placeCount": 2,
+      "accomplicesMin": 4,
+      "accomplicesMax": 5,
+      "accompliceRule": "any",
+      "allowedObjectCategories": [
+        "force",
+        "tool",
+        "information"
+      ],
+      "allowedPlaceCategories": [
+        "money",
+        "transport",
+        "commerce",
+        "resource"
+      ],
+      "imageUrl": "/assets/missions/grand-coup.webp",
+      "active": true,
+      "tier": 4,
+      "sharePerPerson": 40
+    }
+  ]
+}

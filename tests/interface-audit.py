@@ -1,0 +1,235 @@
+"""Audit des écrans rendus. Python et Playwright avec Chromium ou WebKit.
+WANTED_BROWSER sélectionne chromium (défaut) ou webkit.
+
+Toutes les requêtes sont interceptées. Les réponses Firebase et la panne éventuelle du
+lecteur QR sont simulées, les fichiers HTML, CSS et JS sont ceux du projet.
+Les assertions vérifient les parcours joueurs et organisateur.
+"""
+import base64
+import re
+import json
+import mimetypes
+import os
+import shutil
+from pathlib import Path
+from urllib.parse import urlparse
+
+from playwright.sync_api import sync_playwright
+
+PUBLIC = Path(__file__).resolve().parents[1] / "public"
+SDK = """
+export const initializeApp = () => ({});
+export const getAuth = () => ({currentUser: window.user});
+export const signInAnonymously = async () => ({});
+export const onAuthStateChanged = (auth, cb) => queueMicrotask(() => cb(window.user));
+export class GoogleAuthProvider {setCustomParameters() {}}
+export const setPersistence = async () => {};
+export const browserLocalPersistence = {}, signOut = async () => {}, signInWithPopup = async () => {};
+export const getFirestore = () => ({}), getFunctions = () => ({});
+export const doc = (_, ...p) => p.join('/'), collection = (_, name) => name;
+export const query = ref => ref, where = () => ({}), orderBy = where, limit = where, getDoc = where;
+export function onSnapshot(path, ...args) {
+  const cb = args.find(arg => typeof arg === "function");
+  const update = () => {
+    const data = window.documents[path];
+    cb({metadata:{fromCache:!!window.simulateCache}, id: path.split('/').pop(), exists: () => data != null,
+        data: () => data, docs: (Array.isArray(data) ? data : []).map(d => ({id:d.id, data:()=>d}))});
+  };
+  window.subscriptions.set(path, update);
+  queueMicrotask(update);
+  return () => window.subscriptions.delete(path);
+}
+export const httpsCallable = (_, name) => async (data) => {
+  window.calls.push(name); window.requests.push({name, data});
+  if (name === 'orgaPrintQr') return {data:{html:'<!doctype html><h1>Planches de test</h1>'}};
+  if (name === 'claimCharacter') throw new Error('Cette carte est déjà utilisée.');
+  return {data: {ok: true}};
+};
+"""
+
+
+def route_local(route, missing_decoder=False):
+    url = urlparse(route.request.url)
+    # WebKit intercepte aussi les images et les documents Blob créés par la page.
+    if url.scheme == "data" or (url.scheme == "blob" and urlparse(url.path).hostname == "wanted.test"):
+        return route.continue_()
+    if url.hostname == "www.gstatic.com" and url.path.startswith("/firebasejs/"):
+        return route.fulfill(content_type="text/javascript", headers={"Access-Control-Allow-Origin": "*"}, body=SDK)
+    if missing_decoder and url.path == "/vendor/html5-qrcode.min.js":
+        return route.abort()
+    if url.hostname != "wanted.test":
+        raise RuntimeError(f"Destination externe inattendue : {url.hostname}")
+    path = (PUBLIC / (url.path.lstrip("/") or "index.html")).resolve()
+    if not path.is_relative_to(PUBLIC) or not path.is_file():
+        return route.fulfill(status=404, body="")
+    route.fulfill(content_type=mimetypes.guess_type(path)[0] or "application/octet-stream", body=path.read_bytes())
+
+
+def open_page(browser, docs, url="/", organizer=False, missing_decoder=False):
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, service_workers="block")
+    context.route("**/*", lambda route: route_local(route, missing_decoder))
+    init = "window.documents=" + json.dumps(docs) + "; window.calls=[];window.requests=[];window.subscriptions=new Map();"
+    init += "window.user={uid:'audit', email:" + json.dumps("gkerckhofs@gmail.com" if organizer else "") + ", emailVerified:true, getIdToken:async()=>''};"
+    context.add_init_script(init)
+    page = context.new_page()
+    page.goto("http://wanted.test" + url)
+    return page
+
+
+def emit(page, path, data):
+    page.evaluate("([key,value])=>{window.documents[key]=value;window.subscriptions.get(key)?.()}", [path, data])
+
+
+def audit(browser):
+    results = {}
+    page = open_page(browser, {}, missing_decoder=True)
+    page.locator("#claimScanBtn").click()
+    message = page.locator("#scannerMessage").inner_text()
+    assert "Rechargez la page" in message and not page.locator("#qrFileInput").is_visible()
+    results["Lecteur QR manquant"] = message
+    page.context.close()
+
+    page = open_page(browser, {})
+    page.locator("#claimScanBtn").click()
+    qr_source = (PUBLIC.parent / "functions/private/qr-print.html").read_text()
+    qr_png = re.search(r'data:image/png;base64,([^"]+)', qr_source)[1]
+    page.locator("#qrFileInput").set_input_files({
+        "name": "carte.png", "mimeType": "image/png", "buffer": base64.b64decode(qr_png)
+    })
+    page.wait_for_function("window.calls.includes('claimCharacter')")
+    request = page.evaluate("window.requests.find(r=>r.name==='claimCharacter')")
+    assert request["data"]["token"] == "QR_PERS_001"
+    results["Lecture photo avec le décodeur embarqué"] = request["name"]
+    page.context.close()
+
+    page = open_page(browser, {}, "/?p=carte-test")
+    page.get_by_text("Cette carte est déjà utilisée.").wait_for()
+    assert page.locator("#claimScanBtn").is_visible()
+    assert "?" not in page.url
+    page.locator("#claimScanBtn").click()
+    assert page.locator("#scannerModal").is_visible()
+    results["Carte initiale refusée"] = "Un nouveau scan est possible."
+    page.context.close()
+
+    bandit = {"uid":"audit", "role":"bandit", "nickname":"Bandit test", "sessionId":"session"}
+    hunter_board = {"sessionId":"session","entries":[{"nickname":"Chasseur test", "earnings":0}]}
+    page = open_page(browser, {"players/audit":bandit, "publicBoards/hunters":hunter_board,
+                               "sessions/session":{"status":"open"},
+                               "config/gameplay":{"hunterStartScore":0, "banditDuelStake":0}})
+    page.locator('[data-nav="wanted"]').click()
+    def hunters_hidden():
+        return (not page.locator('[data-hall="hunters"]').is_visible()
+                and not page.evaluate("window.subscriptions.has('publicBoards/hunters')")
+                and not page.locator("#hallHunterList").text_content())
+    assert hunters_hidden()
+    page.evaluate("window.simulateCache = true")
+    emit(page, "sessions/session", {"status":"ended"})
+    assert hunters_hidden()
+    page.evaluate("window.simulateCache = false")
+    emit(page, "sessions/session", {"status":"ended"})
+    page.locator('[data-hall="hunters"]').click()
+    assert "Chasseur test" in page.locator("#hallHunterList").inner_text()
+    emit(page, "sessions/session", {"status":"open"})
+    assert hunters_hidden()
+    results["Palmarès chasseurs"] = "Secret en jeu, publié à la clôture confirmée, masqué à la réouverture."
+    assert page.locator("#ruleBanditDuelStake").text_content() == "0"
+    assert all(x == "0" for x in page.locator('[data-game-rule="hunterStartScore"]').all_text_contents())
+    results["Réglages à zéro"] = "Prime et score de départ affichés à zéro."
+
+    duel = {"type":"bandit", "status":"waiting", "player1Uid":"audit", "player2Uid":"autre", "winScore":2,
+            "player1Nickname":"Bandit test", "player2Nickname":"Autre test", "readyUids":[], "round":1}
+    for tab in ["wanted", "rules", "missions"]:
+        page.locator(f'[data-nav="{tab}"]').click()
+        duel_id = "duel-" + tab
+        ref = "duels/" + duel_id
+        emit(page, ref, duel)
+        emit(page, "players/audit", {**bandit, "activeDuelId":duel_id})
+        page.locator("#duelReadyBtn").click()
+        active_duel = {**duel, "status":"active", "readyUids":["audit","autre"],"readyCount":2}
+        emit(page, ref, active_duel)
+        if tab == "rules":
+            page.locator("#duelCountdown").wait_for()
+            emit(page, "sessions/session", {"status":"pause"})
+            assert not page.locator("#duelIntroModal").is_visible()
+            assert not page.locator("#duelPanel").is_visible()
+            assert page.locator('[data-nav="wanted"]').is_visible()
+            emit(page, ref, active_duel)
+            assert not page.locator("#duelPanel").is_visible()
+            emit(page, "sessions/session", {"status":"open"})
+            page.locator("#duelCountdown").wait_for()
+        page.locator("#duelIntroModal").wait_for(state="hidden", timeout=10000)
+        move = page.locator('#duelMoves [data-move="shoot"]')
+        assert move.is_visible() and move.is_enabled()
+        move.click()
+        assert move.is_disabled()
+        request = page.evaluate("window.requests.filter(r => r.name === 'chooseDuelMove').at(-1)")
+        assert request["data"] == {"duelId":duel_id,"move":"shoot","round":1}
+        emit(page, ref, {**active_duel, "round":2})
+        assert move.is_enabled()
+        if tab == "wanted":
+            emit(page, "sessions/session", {"status":"ended"})
+            emit(page, ref, {**active_duel, "round":2})
+            assert not page.locator("#duelPanel").is_visible()
+            assert page.locator('[data-nav="wanted"]').is_visible()
+            page.locator('[data-hall="hunters"]').click()
+            assert "Chasseur test" in page.locator("#hallHunterList").inner_text()
+            emit(page, "sessions/session", {"status":"resetting"})
+            assert hunters_hidden() and not page.locator("#duelPanel").is_visible()
+        emit(page, "players/audit", bandit)
+        emit(page, "sessions/session", {"status":"open"})
+        assert page.locator(f'[data-nav="{tab}"]').is_visible() and not move.is_visible()
+    results["Duel de saloon"] = "Trois onglets, décompte, verrou de double clic, envoi de la manche et retour à l’onglet initial."
+    results["Fin, réinitialisation et pause pendant un duel"] = "La clôture libère le palmarès ; la réinitialisation le masque ; la pause annule le décompte et la reprise le relance."
+    mission = {"id":"m", "title":"Test", "status":"sabotaged_pending_accusation", "ownerUid":"audit",
+               "participants":[{"uid":"audit","nickname":"Porteur"},{"uid":"autre","nickname":"Complice"}]}
+    emit(page, "missions/m", mission)
+    emit(page, "players/audit", {**bandit,"activeMissionId":"m"})
+    page.locator("#sabotagePanel").wait_for()
+    assert not page.locator("#abandonMissionBtn").is_visible() and page.locator("#suspectButtons button").is_visible()
+    results["Sabotage"] = "L’accusation est accessible et l’abandon est masqué."
+    page.context.close()
+
+    page = open_page(browser, {"config/activeSession":{"sessionId":"session"}, "sessions/session":{"status":"open"},
+                               "duels":[{"id":"duel-test", **duel, "readyCount":1}]}, "/orga.html", organizer=True)
+    page.locator("#dashboard").wait_for()
+    results["Duel en attente 1/2, tableau organisateur"] = {
+        "compteur":page.locator("#kpiDuels").inner_text(), "ligne":page.locator("#liveDuels").inner_text()
+    }
+    page.locator('[data-tab="settings"]').click()
+    page.locator('#sessionForm [name="name"]').fill("Titre en cours de saisie")
+    emit(page, "sessions/session", {"status": "open", "name": "Nom actuel", "counters": {"joined": 1}})
+    results["Paramètres non enregistrés pendant une inscription"] = page.locator('#sessionForm [name="name"]').input_value()
+    errors, dialogs = [], []
+    page.on("dialog", lambda dialog: (dialogs.append(dialog.message), dialog.dismiss()))
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    emit(page, "players", [{"id": "p1", "nickname": "Devil's Cut", "role": "bandit"}])
+    page.locator('[data-tab="players"]').click()
+    page.get_by_role("button", name="Reset joueur").click()
+    results["Réinitialiser la carte Devil's Cut"] = {"erreurs": errors, "appels": page.evaluate("window.calls")}
+    assert results["Duel en attente 1/2, tableau organisateur"]["compteur"] == "1"
+    assert results["Paramètres non enregistrés pendant une inscription"] == "Titre en cours de saisie"
+    assert errors == [] and dialogs
+    page.locator('[data-tab="content"]').click()
+    with page.context.expect_page() as popup:
+        page.locator("#printQrBtn").click()
+    popup.value.get_by_role("heading", name="Planches de test").wait_for(timeout=10000)
+    assert page.evaluate("window.calls.includes('orgaPrintQr')")
+    assert popup.value.url.startswith("blob:")
+    results["Planches QR organisateur"] = "La planche reçue s’ouvre dans un onglet séparé."
+    page.context.close()
+    return results
+
+
+if __name__ == "__main__":
+    with sync_playwright() as pw:
+        engine = os.environ.get("WANTED_BROWSER", "chromium")
+        if engine == "webkit":
+            browser = pw.webkit.launch(executable_path=os.environ.get("WEBKIT_BIN"))
+        elif engine == "chromium":
+            browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_BIN") or shutil.which("chromium"))
+        else:
+            raise ValueError(f"Moteur non pris en charge : {engine}")
+        try:
+            print(json.dumps(audit(browser), ensure_ascii=False, indent=2))
+        finally:
+            browser.close()

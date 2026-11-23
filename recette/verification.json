@@ -1,0 +1,344 @@
+{
+  "date": "2026-11-23",
+  "version": "0.8.4.7",
+  "projet_émulé": "demo-wanted",
+  "runtime": "Node 22.23.5",
+  "scénarios_serveur": [
+    {
+      "scenario": "Capture ordinaire : deux chasseurs, une tentative, une prime créditée et protection de la cible",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Évasion : bonus de 15, deux tentatives autorisées puis troisième refusée",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Une mise de saloon de zéro ne transfère aucun argent",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Une avance chasseur réglée à zéro autorise deux manches avant capture",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Terminer une partie entre le choix de la cible et son scan fige les gains",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Réinitialiser un joueur en duel de saloon libère son adversaire",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Un choix de la première manche renvoyé en retard ne joue pas la seconde",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Pause et désactivation des duels gèlent une manche engagée jusqu’à la reprise",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Les cartes d’une autre session ne détournent pas les duels et le saloon garde les bandes secrètes",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Inscription, reconnexion, carte déjà prise et répartition des rôles",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Mission de bandit, reprise de la mission et abandon",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Duel de saloon, double clic, égalité, victoire, transfert et classement",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Nouvelle partie en préparation, cartes conservées et réouverture",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Une partie configurée avec zéro chasseur ne distribue que des bandits",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "La dernière place ne peut être attribuée qu’une fois",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Mission complète — theft",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Mission complète — robbery",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Mission complète — smuggling",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Mission complète — fencing",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Mission complète — sabotage",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Mission complète — escape",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Mission complète — interception",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Mission complète — infiltration",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Mission complète — frameup",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Mission complète — bigscore",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Sabotage puis accusation juste",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Sabotage puis accusation erronée",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Fin de partie entre l’ouverture du scanner et la lecture de la carte",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Une accusation en attente ne doit pas modifier les gains après la fin",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Quand les règles imposent une accusation, le porteur doit rendre un verdict",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Le modèle sauvegardé à zéro complice et zéro dollar respecte ces valeurs",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Le Hall d’un bandit préserve le surnom du chasseur infiltré pendant le jeu",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Une pause ou une remise à zéro suspend aussi les actions sur une mission ouverte",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Deux demandes de mission simultanées reprennent le même coup",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Modifier un montant et le rôle actualise le classement individuel, la bande et les compteurs",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Annuler une mission libère le porteur et les complices",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Réinitialiser le porteur d’une mission libère sa carte et ses complices",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Publier, retirer une annonce et démarrer une partie vierge",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Réinitialiser un joueur engagé dans un duel de capture libère l’adversaire",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Réinitialiser un joueur engagé dans un duel de saloon libère son adversaire et sa carte",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Une annulation tardive préserve le statut d’un coup déjà payé",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Changer le rôle du porteur en cours de coup ne doit pas laisser une mission terminée attachée au joueur",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Terminer publie le classement nominatif et fige les commandes de jeu de l’organisateur",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Le verrou d’une réinitialisation bloque aussi les commandes d’administration",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "L’éditeur valide les effectifs et autorise un modèle zéro complice",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Partie de 20 joueurs : missions, captures, scores, clôture et remise à zéro",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Partie de 80 joueurs : missions, captures, scores, clôture et remise à zéro",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Départ groupé : 20 cartes différentes présentées simultanément",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Écran joueur : propre fiche, configuration, session, annonce, journal et panneaux",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Le meneur d’un coup peut lire la mission qu’il doit mener",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Chaque participant peut lire son duel, pour les deux types de duel",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "La console organisateur peut charger les collections utiles et les tables de partie",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Seul le palmarès final de la partie courante devient visible aux joueurs",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Les cartes à imprimer et le catalogue des QR sont réservés à l’organisateur",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Une mission transmet ses objectifs sans les jetons et conserve les QR historiques au scan",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Reprise d’une remise à zéro interrompue, autres parties préservées",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Deux invocations identiques comptent comme une seule remise à zéro",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Les scripts de développement refusent un contexte sans émulateur",
+      "resultat": "réussi"
+    },
+    {
+      "scenario": "Une interruption entre deux lots laisse un verrou récupérable",
+      "resultat": "réussi"
+    }
+  ],
+  "parties_et_départ_groupé": [
+    {
+      "size": 20,
+      "hunters": 4,
+      "bandits": 16,
+      "missions": 4,
+      "captures": 4,
+      "scans": 8,
+      "payout": 90,
+      "captured": 40,
+      "bounty": 50,
+      "namedHunters": 4
+    },
+    {
+      "size": 80,
+      "hunters": 16,
+      "bandits": 64,
+      "missions": 16,
+      "captures": 16,
+      "scans": 32,
+      "payout": 420,
+      "captured": 160,
+      "bounty": 260,
+      "namedHunters": 15
+    },
+    {
+      "burst": 20,
+      "firstAttempt": 20,
+      "sequentialRetries": 0,
+      "errors": []
+    }
+  ],
+  "parcours_HTTP": "Connexion anonyme, fiche joueur, classement, refus de planche QR pour un joueur, routes joueur et organisateur, décodeur embarqué.",
+  "chromium": {
+    "Lecteur QR manquant": "Le lecteur QR n’a pas pu se charger. Rechargez la page pour réessayer.",
+    "Lecture photo avec le décodeur embarqué": "claimCharacter",
+    "Carte initiale refusée": "Un nouveau scan est possible.",
+    "Palmarès chasseurs": "Secret en jeu, publié à la clôture confirmée, masqué à la réouverture.",
+    "Réglages à zéro": "Prime et score de départ affichés à zéro.",
+    "Duel de saloon": "Trois onglets, décompte, verrou de double clic, envoi de la manche et retour à l’onglet initial.",
+    "Fin, réinitialisation et pause pendant un duel": "La clôture libère le palmarès ; la réinitialisation le masque ; la pause annule le décompte et la reprise le relance.",
+    "Sabotage": "L’accusation est accessible et l’abandon est masqué.",
+    "Duel en attente 1/2, tableau organisateur": {
+      "compteur": "1",
+      "ligne": "Bandit test vs Autre test\nEn attente • 1/2 prêts • Duel hors-la-loi • enjeu $0\n0–0"
+    },
+    "Paramètres non enregistrés pendant une inscription": "Titre en cours de saisie",
+    "Réinitialiser la carte Devil's Cut": {
+      "erreurs": [],
+      "appels": []
+    },
+    "Planches QR organisateur": "La planche reçue s’ouvre dans un onglet séparé."
+  },
+  "cartes_QR": {
+    "cartes": 120,
+    "conformes": {
+      "PERS": 100,
+      "OBJ": 10,
+      "LIEU": 10
+    },
+    "erreurs": []
+  },
+  "npm_audit": {
+    "functions": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "scripts": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    }
+  },
+  "webkit": {
+    "Lecteur QR manquant": "Le lecteur QR n’a pas pu se charger. Rechargez la page pour réessayer.",
+    "Lecture photo avec le décodeur embarqué": "claimCharacter",
+    "Carte initiale refusée": "Un nouveau scan est possible.",
+    "Palmarès chasseurs": "Secret en jeu, publié à la clôture confirmée, masqué à la réouverture.",
+    "Réglages à zéro": "Prime et score de départ affichés à zéro.",
+    "Duel de saloon": "Trois onglets, décompte, verrou de double clic, envoi de la manche et retour à l’onglet initial.",
+    "Fin, réinitialisation et pause pendant un duel": "La clôture libère le palmarès ; la réinitialisation le masque ; la pause annule le décompte et la reprise le relance.",
+    "Sabotage": "L’accusation est accessible et l’abandon est masqué.",
+    "Duel en attente 1/2, tableau organisateur": {
+      "compteur": "1",
+      "ligne": "Bandit test vs Autre test\nEn attente • 1/2 prêts • Duel hors-la-loi • enjeu $0\n0–0"
+    },
+    "Paramètres non enregistrés pendant une inscription": "Titre en cours de saisie",
+    "Réinitialiser la carte Devil's Cut": {
+      "erreurs": [],
+      "appels": []
+    },
+    "Planches QR organisateur": "La planche reçue s’ouvre dans un onglet séparé."
+  }
+}

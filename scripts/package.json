@@ -1,0 +1,12 @@
+{
+  "name": "wanted-seed",
+  "version": "0.8.4",
+  "private": true,
+  "dependencies": {
+    "firebase-admin": "^14.5.1"
+  },
+  "scripts": {
+    "seed": "node seed-full.js",
+    "reset-seed": "node reset-and-seed.js"
+  }
+}
