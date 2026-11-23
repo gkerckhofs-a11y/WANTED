@@ -27,5 +27,6 @@ for role in firebasehosting.admin firebaserules.admin cloudfunctions.admin fireb
   gcloud projects add-iam-policy-binding "$p" --member="serviceAccount:$sa" --role="roles/$role" --condition=None >/dev/null
 done
 gcloud iam service-accounts add-iam-policy-binding "$n-compute@developer.gserviceaccount.com" --project="$p" --member="serviceAccount:$sa" --role=roles/iam.serviceAccountUser --condition=None >/dev/null
+gcloud iam service-accounts add-iam-policy-binding "$p@appspot.gserviceaccount.com" --project="$p" --member="serviceAccount:$sa" --role=roles/iam.serviceAccountUser --condition=None >/dev/null
 echo 'WANTED : autorisation Google configurée pour le workflow de publication.'
 WANTED_GOOGLE
