@@ -1,0 +1,37 @@
+name: Publier WANTED sur Firebase
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: wanted-production
+  cancel-in-progress: false
+jobs:
+  deployment:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --prefix functions
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: wanted-9f7b9
+          workload_identity_provider: projects/603655207754/locations/global/workloadIdentityPools/wanted-github/providers/github
+          service_account: wanted-deploy@wanted-9f7b9.iam.gserviceaccount.com
+      - run: npx --yes firebase-tools@15.37.0 deploy --project wanted-9f7b9 --only firestore:rules,functions,hosting --non-interactive
+      - name: Vérifier les fichiers servis aux joueurs et aux organisateurs
+        shell: bash
+        run: |
+          set -euo pipefail
+          for pair in '/ index.html' '/orga orga.html' '/app.js app.js' '/orga.js orga.js' '/vendor/html5-qrcode.min.js vendor/html5-qrcode.min.js'; do
+            read -r route source <<< "$pair"
+            for attempt in 1 2 3 4 5; do
+              if curl -fsSL --max-time 25 "https://wanted-9f7b9.web.app$route?verification=$GITHUB_SHA-$attempt" -o "$RUNNER_TEMP/wanted-live" && cmp -s "public/$source" "$RUNNER_TEMP/wanted-live"; then break; fi
+              if [[ "$attempt" == 5 ]]; then echo "Échec de vérification : $route" >&2; exit 1; fi
+              sleep 3
+            done
+          done
