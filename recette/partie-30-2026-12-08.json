@@ -1,0 +1,65 @@
+{
+  "date": "2026-12-08",
+  "project": "WANTED",
+  "production_code_commit": "7c2704f428cc4206088f507d0ded3992ebd8ea7c",
+  "environment": "Émulateurs locaux Auth, Firestore et Hosting demo-wanted ; gestionnaires HTTP Firebase réels ; Node.js 22",
+  "configuration": {
+    "capacity": 30,
+    "hunterTarget": 6,
+    "gangs": 4,
+    "banditsPerGang": 6,
+    "sabotageTestAccomplices": 2
+  },
+  "results": {
+    "players": 30,
+    "hunters": 6,
+    "bandits": 24,
+    "requests": 536,
+    "expectedRejections": 67,
+    "missions": 24,
+    "sabotages": 6,
+    "captures": 6,
+    "escapes": 6,
+    "saloonDuels": 6,
+    "scans": 60,
+    "firstAttempt": 30,
+    "joinErrors": [],
+    "bounty": 360,
+    "hunterEarnings": 400,
+    "moneyCreated": 760,
+    "durationSeconds": 186,
+    "result": "passed"
+  },
+  "pdf": {
+    "cards": 30,
+    "pages": 4,
+    "cardsPerPage": [
+      9,
+      9,
+      9,
+      3
+    ],
+    "decodedQr": 30,
+    "matchingNicknames": 30
+  },
+  "interface": "Audit Chromium réussi avec réponses Firebase simulées, bureau et mobile",
+  "additionalChecks": [
+    "30 reconnexions sans double attribution",
+    "31e inscription refusée",
+    "Carte déjà prise refusée",
+    "PDF réservé à l’organisateur",
+    "Mission incomplète et double paiement refusés",
+    "Pause bloque les actions puis reprise",
+    "Abandon et annulation de mission",
+    "Annonce organisateur",
+    "Scores des bandes égaux aux primes individuelles",
+    "Chasseurs masqués pendant le jeu, classement final de six chasseurs",
+    "Clôture interdit les nouvelles missions",
+    "Remise à zéro et réutilisation des cartes"
+  ],
+  "limitations": [
+    "Simulation logicielle sans 30 téléphones physiques",
+    "Caméra, réseau mobile et confort de jeu sur place non évalués",
+    "Données de test ; aucune partie ni aucun joueur ajouté à la production"
+  ]
+}
