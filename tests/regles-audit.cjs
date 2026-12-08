@@ -100,7 +100,8 @@ test("Les cartes à imprimer et le catalogue des QR sont réservés à l’organ
   await assert.rejects(game.orgaPrintQr.run({ auth: {uid: "bandit", token:{}}, data:{} }), { code: "permission-denied" });
   const orga = { uid: profiles.orga.sub, token: profiles.orga };
   const { html } = await game.orgaPrintQr.run({ auth: orga, data: {} });
-  assert.equal((html.match(/<div class="card">/g) || []).length, 120);
+  assert.equal((html.match(/<div class="card">/g) || []).length, 20);
+  assert.ok(!html.includes("QR_PERS_"));
   assert.ok(html.includes('onclick="print()"'));
   for (const collection of ["items","places"]) {
     const snapshot = await db.collection(collection).limit(1).get();
