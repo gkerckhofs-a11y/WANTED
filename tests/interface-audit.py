@@ -92,10 +92,8 @@ def audit(browser):
 
     page = open_page(browser, {})
     page.locator("#claimScanBtn").click()
-    qr_source = (PUBLIC.parent / "functions/private/qr-print.html").read_text()
-    qr_png = re.search(r'data:image/png;base64,([^"]+)', qr_source)[1]
     page.locator("#qrFileInput").set_input_files({
-        "name": "carte.png", "mimeType": "image/png", "buffer": base64.b64decode(qr_png)
+        "name": "carte.png", "mimeType": "image/png", "buffer": (PUBLIC.parent / "tests/support/player-qr.png").read_bytes()
     })
     page.wait_for_function("window.calls.includes('claimCharacter')")
     request = page.evaluate("window.requests.find(r=>r.name==='claimCharacter')")
@@ -239,6 +237,12 @@ def audit(browser):
     with page.expect_download() as downloaded:
         page.locator("#playerCardsPdf").click()
     assert downloaded.value.suggested_filename == "WANTED-Convoi-30-cartes.pdf"
+    page.locator('[data-tab="content"]').click()
+    with page.expect_download() as downloaded:
+        page.locator("#contentPlayerCardsPdf").click()
+    assert downloaded.value.suggested_filename == "WANTED-Convoi-30-cartes.pdf"
+    emit(page, "sessions/session", {"status":"ended","capacity":30})
+    assert page.locator("#contentPlayerCardsPdf").is_disabled()
     results["Configuration et cartes PDF"] = "Réglages saisis après clôture, création, téléchargement et affichage bureau/mobile."
     page.context.close()
     return results

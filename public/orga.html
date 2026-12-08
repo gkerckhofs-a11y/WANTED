@@ -1,4 +1,4 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1d1712"><title>WANTED! — Organisateur</title><link rel="stylesheet" href="/orga.css?v=0848"></head>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1d1712"><title>WANTED! — Organisateur</title><link rel="stylesheet" href="/orga.css?v=0849"></head>
 <body>
 <div id="orgaLoader" class="orga-loader hidden">★ <span>Chargement...</span></div>
 <main class="orga-shell">
@@ -25,7 +25,7 @@
 
 <section id="tab-missions" class="tab-panel hidden"><article class="orga-card"><h2>Modèles de missions</h2><p class="muted">🟢 Ces réglages affectent les nouvelles missions générées.</p><div id="missionConfigList" class="editor-list"></div></article></section>
 
-<section id="tab-content" class="tab-panel hidden"><article class="orga-card"><div class="card-head"><div><h2>QR physiques</h2><p class="muted">Cartes personnages, objets et lieux générés pour cette version.</p></div><button id="printQrBtn" class="button-link" type="button">OUVRIR LES PLANCHES QR</button></div></article><div class="subtabs"><button class="subtab active" data-content="items">Objets</button><button class="subtab" data-content="places">Lieux</button><button class="subtab" data-content="gangs">Bandes</button></div><article class="orga-card"><div id="contentEditors" class="editor-list"></div></article></section>
+<section id="tab-content" class="tab-panel hidden"><article class="orga-card"><h2>Cartes et QR à imprimer</h2><p class="muted">Cartes joueurs western : surnom et QR code, 9 par page A4. Le PDF correspond au nombre de joueurs enregistré dans les paramètres.</p><div class="button-row"><button id="contentPlayerCardsPdf" data-player-cards type="button">Cartes joueurs — PDF A4</button><button id="printQrBtn" class="secondary" type="button">QR des objets et lieux</button></div></article><div class="subtabs"><button class="subtab active" data-content="items">Objets</button><button class="subtab" data-content="places">Lieux</button><button class="subtab" data-content="gangs">Bandes</button></div><article class="orga-card"><div id="contentEditors" class="editor-list"></div></article></section>
 
 <section id="tab-settings" class="tab-panel hidden">
 <div class="prep-layout">
@@ -50,7 +50,7 @@
   <article class="orga-card prep-actions"><h2>Préparer la distribution</h2>
     <p>« Nouvelle partie » applique les réglages ci-dessus et remplace la partie précédente. Ouvrez ensuite les inscriptions depuis Live.</p>
     <div class="button-row"><button id="newSessionBtn" type="button" class="new-game-btn">NOUVELLE PARTIE</button>
-    <button id="playerCardsPdf" type="button" class="secondary">Télécharger les cartes joueurs (PDF)</button></div>
+    <button id="playerCardsPdf" data-player-cards type="button" class="secondary">Cartes joueurs — PDF A4 (9 par page)</button></div>
   </article>
   <article class="orga-card prep-account"><h2>Compte organisateur</h2><p id="orgaAccount">—</p>
     <button id="logoutBtn" type="button" class="secondary">Se déconnecter</button>
@@ -62,4 +62,4 @@
 <section id="tab-announce" class="tab-panel hidden"><div class="grid-2"><article class="orga-card"><h2>Gazette de Hot Spring</h2><form id="announceForm"><label>Titre<input id="announceTitle" value="FLASH"></label><label>Message<textarea id="announceText" rows="5" placeholder="La banque vient d'être braquée !"></textarea></label><button>ENVOYER À TOUS LES JOUEURS</button><button id="clearAnnouncementBtn" type="button" class="secondary">RETIRER L'ANNONCE</button></form></article><article class="orga-card"><h2>Annonce actuelle</h2><div id="currentAnnouncement" class="announcement-preview">Aucune annonce.</div></article></div></section>
 
 <section id="tab-history" class="tab-panel hidden"><article class="orga-card"><div class="card-head"><h2>Historique</h2><span class="muted">100 dernières actions</span></div><div id="historyList" class="history-list"></div></article></section>
-</section></main><script type="module" src="/orga.js?v=0848"></script></body></html>
+</section></main><script type="module" src="/orga.js?v=0849"></script></body></html>

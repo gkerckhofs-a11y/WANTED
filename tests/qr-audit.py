@@ -18,7 +18,7 @@ if any("data:image/png;base64" in p.read_text(errors="ignore") and "QR_PERS_001"
 sheet = (root / "functions/private/qr-print.html").read_text()
 seed = json.loads((root / "scripts/data.json").read_text())
 project = json.loads((root / ".firebaserc").read_text())["projects"]["default"]
-expected = {f"QR_PERS_{n:03}": ("p", name) for n, name in enumerate(seed["nicknames"], start=1)}
+expected = {}
 for record in seed["items"] + seed["places"]:
     expected[record["qrToken"]] = ("scan", record["name"])
 

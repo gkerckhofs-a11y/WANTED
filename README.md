@@ -1,10 +1,10 @@
 # WANTED! — Western City
 
-Version 0.8.4.8. Le jeu et son tableau organisateur utilisent le projet Firebase `wanted-9f7b9`, en région `europe-west1`. Les fiches, parties et scores des joueurs sont stockés sur Firestore. Cette archive contient les sources et les tests.
+Version 0.8.4.9. Le jeu et son tableau organisateur utilisent le projet Firebase `wanted-9f7b9`, en région `europe-west1`. Les fiches, parties et scores des joueurs sont stockés sur Firestore. Cette archive contient les sources et les tests.
 
 ## Préparation en régie
 
-Dans **Paramètres**, saisir la configuration et les règles, puis cliquer sur **Nouvelle partie**. Après confirmation, les réglages sont appliqués et la partie passe en préparation. Le PDF des cartes joueurs est téléchargeable dans le même onglet. Il contient une carte par place prévue, avec le surnom et son QR, neuf par page A4. Les cartes déjà attribuées sont incluses. Dans **Live**, ouvrir, suspendre ou terminer la partie.
+Dans **Paramètres**, saisir la configuration et les règles, puis cliquer sur **Nouvelle partie**. Après confirmation, les réglages sont appliqués et la partie passe en préparation. Le PDF des cartes joueurs est téléchargeable dans le même onglet et dans **Contenu**, bouton **Cartes joueurs — PDF A4**. Il contient une carte par place prévue, avec le surnom et son QR, neuf par page A4. Les cartes déjà attribuées sont incluses. Dans **Live**, ouvrir, suspendre ou terminer la partie.
 
 ## Comportements corrigés
 

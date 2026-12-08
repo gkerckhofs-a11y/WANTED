@@ -158,9 +158,10 @@ $("sessionForm").addEventListener("submit",async e=>{
   await call("session",{patch:readSessionForm()});
   sessionDraft=false;
 });
+let cardsDownloading = false;
 function renderPhaseControls() {
   const locked = ["ended","resetting"].includes(state.session?.status);
-  $("playerCardsPdf").disabled = locked;
+  document.querySelectorAll("[data-player-cards]").forEach(button => button.disabled = locked || cardsDownloading);
   document.querySelectorAll("[data-status],#sessionForm button,#saveGameplayBtn,#announceForm button,#missionConfigList button,#contentEditors button,#liveMissions button").forEach(button=>button.disabled=locked);
 }
 
@@ -202,11 +203,12 @@ $("newSessionBtn").addEventListener("click",async()=>{
   if (confirm("Créer une nouvelle partie avec ces réglages ? Les joueurs, missions, duels, classements et le journal de la partie précédente seront effacés.")) await newGame(true);
 });
 
-$("playerCardsPdf").addEventListener("click", async event => {
+async function downloadPlayerCards() {
+  if (cardsDownloading) return;
   if (sessionDraft || gameplayDraft) return alert("Enregistrez les paramètres de la partie avant de télécharger les cartes.");
   if (!state.sessionId || !state.session) return alert("Attendez le chargement de la partie.");
-  const button = event.currentTarget;
-  button.disabled = true;
+  cardsDownloading = true;
+  renderPhaseControls();
   try {
     const { data } = await call("printQr", {format:"player-pdf", sessionId:state.sessionId}, "Création des cartes joueurs…");
     const bytes = Uint8Array.from(atob(data.pdf), c => c.charCodeAt(0));
@@ -219,9 +221,11 @@ $("playerCardsPdf").addEventListener("click", async event => {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 120000);
   } finally {
-    button.disabled = false;
+    cardsDownloading = false;
+    renderPhaseControls();
   }
-});
+}
+document.querySelectorAll("[data-player-cards]").forEach(button => button.addEventListener("click", downloadPlayerCards));
 
 $("printQrBtn").addEventListener("click", async () => {
   const tab = window.open("about:blank", "_blank");
