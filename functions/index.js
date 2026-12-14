@@ -129,6 +129,15 @@ function isCooldownActive(player) {
   return ts.toMillis() > Date.now();
 }
 
+// Le journal privé contient les identités. L’écran ne reçoit que des totaux
+// et la nature du dernier résultat, validés dans la transaction du jeu.
+function recordPublicEvent(tx, sessionId, event) {
+  tx.set(db.doc("publicBoards/chronicle"), {
+    sessionId, [event]: FieldValue.increment(1),
+    lastEvent: event, updatedAt: FieldValue.serverTimestamp()
+  }, { merge: true });
+}
+
 async function stageLeaderboards(tx, sessionId, status) {
   const [gameplay, snapshot] = await Promise.all([
     getGameplaySettings(tx),
@@ -848,6 +857,7 @@ exports.resolveMission = onCall(async (request) => {
       updatedAt: FieldValue.serverTimestamp()
     });
 
+    recordPublicEvent(tx, mission.sessionId, "missions");
     tx.set(db.collection("logs").doc(), {
       type: "MISSION_COMPLETE",
       sessionId: mission.sessionId,
@@ -1016,6 +1026,7 @@ exports.accuseSaboteur = onCall(async (request) => {
       updatedAt: FieldValue.serverTimestamp()
     });
 
+    recordPublicEvent(tx, mission.sessionId, "sabotages");
     tx.set(db.collection("logs").doc(), {
       type: "SABOTAGE_ACCUSATION",
       sessionId: mission.sessionId,
@@ -1561,6 +1572,7 @@ exports.chooseDuelMove = onCall(async (request) => {
         if(Object.keys(gangPatch).length>1) tx.update(db.collection("publicBoards").doc("gangs"),gangPatch);
 
         tx.update(duelRef,{status:"resolved",player1Score:score1,player2Score:score2,submittedCount:0,lastRound:summary,result:{winnerUid:firstWins?participants[0]:participants[1],winnerNickname:winnerP.nickname,loserNickname:loserP.nickname,stolenAmount:stolen},updatedAt:FieldValue.serverTimestamp(),completedAt:FieldValue.serverTimestamp()});
+        recordPublicEvent(tx, duel.sessionId, "duels");
         tx.set(db.collection("logs").doc(),{type:"SALOON_DUEL_RESOLVED",sessionId:duel.sessionId,duelId,winnerNickname:winnerP.nickname,loserNickname:loserP.nickname,stolenAmount:stolen,createdAt:FieldValue.serverTimestamp()});
         refreshSessionId=duel.sessionId; response={ok:true,resolved:true,winner:"saloon_duel",message:`${winnerP.nickname} gagne le duel et repart avec $${stolen}.`}; return;
       }
@@ -1583,6 +1595,7 @@ exports.chooseDuelMove = onCall(async (request) => {
       if(bandit.gangId&&capturedBounty>0) tx.update(db.collection("publicBoards").doc("gangs"),{[`scores.${bandit.gangId}`]:FieldValue.increment(-capturedBounty),updatedAt:FieldValue.serverTimestamp()});
       tx.update(attemptRef,{status:"hunter_win",capturedBounty,completedAt:FieldValue.serverTimestamp()});
       tx.update(duelRef,{status:"resolved",hunterScore,banditScore,submittedCount:0,lastRound:roundSummary,result:{winner:"hunter",capturedBounty},updatedAt:FieldValue.serverTimestamp(),completedAt:FieldValue.serverTimestamp()});
+      recordPublicEvent(tx, duel.sessionId, "captures");
       tx.set(db.collection("logs").doc(),{type:"CAPTURE_SUCCESS",sessionId:duel.sessionId,duelId,hunterUid:duel.hunterUid,banditUid:duel.banditUid,capturedBounty,createdAt:FieldValue.serverTimestamp()});
       refreshSessionId=duel.sessionId;response={ok:true,resolved:true,winner:"hunter",message:`${hunter.nickname} gagne la manche et capture ${bandit.nickname} pour $${capturedBounty}.`};return;
     }
@@ -1592,6 +1605,7 @@ exports.chooseDuelMove = onCall(async (request) => {
       if(bandit.gangId) tx.update(db.collection("publicBoards").doc("gangs"),{[`scores.${bandit.gangId}`]:FieldValue.increment(Number(duel.escapeBonus||0)),updatedAt:FieldValue.serverTimestamp()});
       tx.update(attemptRef,{status:"bandit_escape",escapeBonus:Number(duel.escapeBonus||0),completedAt:FieldValue.serverTimestamp()});
       tx.update(duelRef,{status:"resolved",hunterScore,banditScore,submittedCount:0,lastRound:roundSummary,result:{winner:"bandit",escapeBonus:Number(duel.escapeBonus||0)},updatedAt:FieldValue.serverTimestamp(),completedAt:FieldValue.serverTimestamp()});
+      recordPublicEvent(tx, duel.sessionId, "escapes");
       tx.set(db.collection("logs").doc(),{type:"CAPTURE_ESCAPE",sessionId:duel.sessionId,duelId,hunterUid:duel.hunterUid,banditUid:duel.banditUid,escapeBonus:Number(duel.escapeBonus||0),createdAt:FieldValue.serverTimestamp()});
       refreshSessionId=duel.sessionId;response={ok:true,resolved:true,winner:"bandit",message:`${bandit.nickname} s'échappe et gagne $${Number(duel.escapeBonus||0)} de prime supplémentaire.`};return;
     }

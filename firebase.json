@@ -20,6 +20,10 @@
     ],
     "rewrites": [
       {
+        "source": "/projection",
+        "destination": "/projection.html"
+      },
+      {
         "source": "/orga",
         "destination": "/orga.html"
       },

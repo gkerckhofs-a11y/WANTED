@@ -107,6 +107,7 @@ async function resetActiveSession(db, request, prepare) {
     const scores = Object.fromEntries(gangSnap.docs.map(doc => [doc.id, 0]));
     const empty = {
       mostWanted: { entries: [] }, hunters: { entries: [] },
+      chronicle: { missions: 0, sabotages: 0, duels: 0, captures: 0, escapes: 0, lastEvent: null },
       gangs: { activeGangIds: activeIds, gangs, scores },
       announcement: { title: "", text: "", active: false }, journal: { entries: [] }
     };

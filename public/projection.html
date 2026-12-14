@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#18110d" />
+    <title>WANTED! • Hot Spring en direct</title>
+    <link rel="stylesheet" href="/projection.css?v=0850" />
+  </head>
+  <body>
+    <main id="stage" data-phase="connecting">
+      <header>
+        <div class="brand">
+          <div class="eyebrow">Western City &nbsp; ✦ &nbsp; Hot Spring</div>
+          <h1>WANTED!</h1>
+        </div>
+        <div class="session">
+          <div id="phase" role="status">Connexion…</div>
+          <div id="sessionName"></div>
+          <div id="attendance"></div>
+        </div>
+      </header>
+      <div class="board">
+        <section class="territory">
+          <div class="rule">
+            <h2>Les bandes</h2>
+            <span id="total"></span>
+          </div>
+          <ol id="standings"></ol>
+          <div id="stats"></div>
+        </section>
+        <section class="poster">
+          <div class="ornament" aria-hidden="true">✦ &nbsp; ★ &nbsp; ✦</div>
+          <h2 id="rankingTitle">Most Wanted</h2>
+          <div class="subtitle" id="rewardTitle">Les plus grosses primes</div>
+          <ol id="ranking"></ol>
+          <div id="rankingPage" aria-hidden="true"></div>
+        </section>
+      </div>
+      <footer>
+        <span id="newsTitle">La gazette</span>
+        <div id="news" aria-live="polite">Le télégraphe se connecte…</div>
+      </footer>
+    </main>
+    <div id="controls">
+      <button id="retry" hidden>Reconnecter</button
+      ><button id="full" title="Plein écran (F)" aria-label="Plein écran">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          width="21"
+          height="21"
+          aria-hidden="true"
+        >
+          <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" />
+        </svg>
+      </button>
+    </div>
+    <script type="module" src="/projection.js?v=0850"></script>
+  </body>
+</html>

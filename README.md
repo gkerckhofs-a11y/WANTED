@@ -1,10 +1,18 @@
 # WANTED! — Western City
 
-Version 0.8.4.9. Le jeu et son tableau organisateur utilisent le projet Firebase `wanted-9f7b9`, en région `europe-west1`. Les fiches, parties et scores des joueurs sont stockés sur Firestore. Cette archive contient les sources et les tests.
+Version 0.8.5.0. Le jeu et son tableau organisateur utilisent le projet Firebase `wanted-9f7b9`, en région `europe-west1`. Les fiches, parties et scores des joueurs sont stockés sur Firestore. Cette archive contient les sources et les tests.
 
 ## Préparation en régie
 
 Dans **Paramètres**, saisir la configuration et les règles, puis cliquer sur **Nouvelle partie**. Après confirmation, les réglages sont appliqués et la partie passe en préparation. Le PDF des cartes joueurs est téléchargeable dans le même onglet et dans **Contenu**, bouton **Cartes joueurs — PDF A4**. Il contient une carte par place prévue, avec le surnom et son QR, neuf par page A4. Les cartes déjà attribuées sont incluses. Dans **Live**, ouvrir, suspendre ou terminer la partie.
+
+## Projection et animation
+
+Le bouton **Grand écran** ouvre `/projection` dans un autre onglet. Déplacer cet onglet sur le projecteur en mode bureau étendu et appuyer sur **F**. Un autre ordinateur peut ouvrir le lien directement sans compte organisateur. **Échap** quitte le plein écran.
+
+Le classement des bandes, les primes et les résultats des coups et duels suivent la partie. Les avis de recherche défilent par groupes de cinq. La rubrique **Annonces** diffuse un message sur les téléphones et la projection. Le palmarès nominatif des chasseurs n’est chargé qu’après clôture. L’écran utilise un compte anonyme distinct et ne s’abonne ni aux joueurs, ni aux duels, ni aux journaux privés. Les compteurs de la gazette démarrent à la mise à jour pour une partie déjà en cours et sont effacés à la partie suivante.
+
+Dans **Live**, cliquer sur un compteur de joueurs pour ouvrir la liste filtrée. **Gérer** ouvre une fiche de modification. **Reprendre** relance le jeu après une pause. **Terminer** demande confirmation avant de figer les résultats.
 
 ## Comportements corrigés
 

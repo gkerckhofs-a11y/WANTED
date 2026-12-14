@@ -1,65 +1,320 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1d1712"><title>WANTED! — Organisateur</title><link rel="stylesheet" href="/orga.css?v=0849"></head>
-<body>
-<div id="orgaLoader" class="orga-loader hidden">★ <span>Chargement...</span></div>
-<main class="orga-shell">
-<header class="orga-header"><div><div class="eyebrow">WESTERN CITY • HOT SPRING</div><h1>WANTED! <span>ORGA</span></h1></div><div id="sessionBadge" class="status-badge">Connexion</div></header>
-<section id="loginPanel" class="orga-card login-card">
-<h2>Poste de contrôle</h2>
-<p>Connexion réservée à l'organisateur de WANTED!.</p>
-<button id="googleLoginBtn" type="button">SE CONNECTER AVEC GOOGLE</button>
-<p id="loginMessage" class="muted">Utilisez le compte Google autorisé.</p>
-</section>
-<section id="dashboard" class="hidden">
-<nav class="orga-tabs">
-<button class="tab active" data-tab="live">LIVE</button><button class="tab" data-tab="players">JOUEURS</button><button class="tab" data-tab="missions">MISSIONS</button><button class="tab" data-tab="content">CONTENU</button><button class="tab" data-tab="settings">PARAMÈTRES</button><button class="tab" data-tab="announce">ANNONCES</button><button class="tab" data-tab="history">HISTORIQUE</button>
-</nav>
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#1d1712" />
+    <title>WANTED! — Organisateur</title>
+    <link rel="stylesheet" href="/orga.css?v=0850" />
+  </head>
+  <body>
+    <div id="orgaLoader" class="orga-loader hidden">★ <span>Chargement...</span></div>
+    <main class="orga-shell">
+      <header class="orga-header">
+        <div>
+          <div class="eyebrow">WESTERN CITY • HOT SPRING</div>
+          <h1>WANTED! <span>Régie</span></h1>
+        </div>
+        <div class="header-actions">
+          <span id="sessionBadge" class="status-badge" role="status">Connexion</span>
+          <a
+            id="openScreen"
+            class="project"
+            target="_blank"
+            rel="noopener"
+            href="/projection"
+            title="Ouvrir la projection dans un nouvel onglet"
+            hidden
+            ><svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              aria-hidden="true"
+            >
+              <rect x="2" y="3" width="20" height="14" rx="2" />
+              <path d="M12 17v4M7 21h10" /></svg
+            >Grand écran</a
+          >
+        </div>
+      </header>
+      <section id="loginPanel" class="orga-card login-card">
+        <h2>Poste de contrôle</h2>
+        <p>Connexion réservée à l'organisateur de WANTED.</p>
+        <button id="googleLoginBtn" type="button">Se connecter avec Google</button>
+        <p id="loginMessage" class="muted">Utilisez le compte Google autorisé.</p>
+      </section>
+      <section id="dashboard" class="hidden">
+        <nav class="orga-tabs" aria-label="Régie">
+          <button class="tab active" aria-pressed="true" data-tab="live">Live</button>
+          <button class="tab" data-tab="players">Joueurs</button>
+          <button class="tab" data-tab="announce">Annonces</button>
+          <button class="tab" data-tab="settings">Paramètres</button>
+          <button class="tab" data-tab="missions">Missions</button>
+          <button class="tab" data-tab="content">Contenu</button>
+          <button class="tab" data-tab="history">Historique</button>
+        </nav>
+        <div id="syncWarning" role="alert" hidden></div>
+        <div id="phaseHelp" hidden></div>
+        <section id="tab-live" class="tab-panel">
+          <article class="control-bar">
+            <div>
+              <div class="eyebrow">Partie en cours</div>
+              <h2 id="sessionName">Chargement…</h2>
+              <div id="sessionSummary"></div>
+            </div>
+            <div class="button-row">
+              <button data-status="open">Ouvrir</button
+              ><button data-status="pause" class="secondary">Pause</button
+              ><button data-status="ended" class="danger">Terminer</button>
+            </div>
+          </article>
+          <div class="kpi-grid">
+            <button class="kpi" data-go="players">
+              <span>Joueurs</span><strong id="kpiPlayers">0</strong><small id="capacity"></small>
+            </button>
+            <button class="kpi" data-go="players" data-role="bandit">
+              <span>Bandits</span><strong id="kpiBandits">0</strong>
+            </button>
+            <button class="kpi" data-go="players" data-role="hunter">
+              <span>Chasseurs</span><strong id="kpiHunters">0</strong><small id="hunterTarget"></small>
+            </button>
+            <div class="kpi"><span>Missions actives</span><strong id="kpiMissions">0</strong></div>
+            <div class="kpi"><span>Duels actifs</span><strong id="kpiDuels">0</strong></div>
+          </div>
+          <div class="live-layout">
+            <div class="stack">
+              <article class="orga-card">
+                <div class="card-head"><h2>Missions en cours</h2></div>
+                <div id="liveMissions"></div>
+              </article>
+              <article class="orga-card">
+                <h2>Duels en cours</h2>
+                <div id="liveDuels"></div>
+              </article>
+              <article class="orga-card">
+                <div class="card-head">
+                  <h2>Gazette de Hot Spring</h2>
+                  <button class="secondary" data-go="announce">Gérer l’annonce</button>
+                </div>
+                <div id="liveAnnouncement"></div>
+              </article>
+            </div>
+            <div class="stack">
+              <article class="orga-card">
+                <h2>Classement des bandes</h2>
+                <div id="liveGangs"></div>
+              </article>
+              <article class="orga-card">
+                <h2>Most Wanted</h2>
+                <ol id="liveWanted" class="rank-list"></ol>
+              </article>
+              <article class="orga-card">
+                <div class="card-head">
+                  <h2>Chasseurs</h2>
+                  <span class="tag" id="hunterNote">Régie uniquement</span>
+                </div>
+                <ol id="liveHunters" class="rank-list"></ol>
+              </article>
+            </div>
+          </div>
+        </section>
+        <section id="tab-players" class="tab-panel hidden">
+          <article class="orga-card">
+            <div class="card-head">
+              <h2>Joueurs</h2>
+              <div class="filters">
+                <input
+                  id="playerSearch"
+                  type="search"
+                  aria-label="Rechercher un surnom"
+                  placeholder="Surnom…"
+                /><select id="roleFilter" aria-label="Filtrer par rôle">
+                  <option value="">Tous les rôles</option>
+                  <option value="bandit">Bandits</option>
+                  <option value="hunter">Chasseurs</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Surnom</th>
+                    <th>Rôle</th>
+                    <th>Bande</th>
+                    <th>Prime</th>
+                    <th>Gains</th>
+                    <th>État</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="playersBody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
 
-<section id="tab-live" class="tab-panel">
-<div class="kpi-grid"><div class="kpi"><span>Joueurs</span><strong id="kpiPlayers">0</strong></div><div class="kpi"><span>Bandits</span><strong id="kpiBandits">0</strong></div><div class="kpi"><span>Chasseurs</span><strong id="kpiHunters">0</strong></div><div class="kpi"><span>Missions actives</span><strong id="kpiMissions">0</strong></div><div class="kpi"><span>Duels actifs</span><strong id="kpiDuels">0</strong></div></div>
-<div class="grid-2"><article class="orga-card"><div class="card-head"><h2>Partie</h2><div class="button-row"><button data-status="open">OUVRIR</button><button data-status="pause" class="secondary">PAUSE</button><button data-status="ended" class="danger">TERMINER</button></div></div><div id="sessionSummary"></div></article><article class="orga-card"><h2>Bandes</h2><div id="liveGangs"></div></article></div>
-<div class="grid-2"><article class="orga-card"><h2>Most Wanted</h2><ol id="liveWanted" class="rank-list"></ol></article><article class="orga-card"><h2>Chasseurs</h2><ol id="liveHunters" class="rank-list"></ol></article></div>
-<div class="grid-2"><article class="orga-card"><h2>Missions en cours</h2><div id="liveMissions"></div></article><article class="orga-card"><h2>Duels en cours</h2><div id="liveDuels"></div></article></div>
-</section>
+        <section id="tab-missions" class="tab-panel hidden">
+          <article class="orga-card">
+            <h2>Modèles de missions</h2>
+            <p class="muted">Les changements s’appliquent aux prochaines missions.</p>
+            <div id="missionConfigList" class="editor-list"></div>
+          </article>
+        </section>
 
-<section id="tab-players" class="tab-panel hidden"><article class="orga-card"><div class="card-head"><h2>Joueurs</h2><input id="playerSearch" placeholder="Rechercher un surnom..."></div><div class="table-wrap"><table><thead><tr><th>Surnom</th><th>Rôle</th><th>Bande</th><th>Prime</th><th>Gains</th><th>État</th><th>Actions</th></tr></thead><tbody id="playersBody"></tbody></table></div></article></section>
+        <section id="tab-content" class="tab-panel hidden">
+          <article class="orga-card">
+            <h2>Cartes et QR à imprimer</h2>
+            <p class="muted">
+              Le PDF reprend les surnoms et les QR des joueurs, à raison de neuf cartes par feuille A4.
+            </p>
+            <div class="button-row">
+              <button id="contentPlayerCardsPdf" data-player-cards type="button">
+                Cartes joueurs — PDF A4</button
+              ><button id="printQrBtn" class="secondary" type="button">QR des objets et lieux</button>
+            </div>
+          </article>
+          <div class="subtabs">
+            <button class="subtab active" data-content="items">Objets</button
+            ><button class="subtab" data-content="places">Lieux</button
+            ><button class="subtab" data-content="gangs">Bandes</button>
+          </div>
+          <article class="orga-card"><div id="contentEditors" class="editor-list"></div></article>
+        </section>
 
-<section id="tab-missions" class="tab-panel hidden"><article class="orga-card"><h2>Modèles de missions</h2><p class="muted">🟢 Ces réglages affectent les nouvelles missions générées.</p><div id="missionConfigList" class="editor-list"></div></article></section>
+        <section id="tab-settings" class="tab-panel hidden">
+          <div class="prep-layout">
+            <article class="orga-card prep-session">
+              <h2>Configuration de la partie</h2>
+              <form id="sessionForm" class="form-grid">
+                <label class="wide-field">Nom de la partie<input name="name" maxlength="100" /></label>
+                <label
+                  >Nombre de joueurs<input name="capacity" type="number" min="1" max="500" required
+                /></label>
+                <label
+                  >Nombre de chasseurs<input name="hunterTarget" type="number" min="0" max="500" required
+                /></label>
+                <fieldset class="gang-fields">
+                  <legend>Bandes actives</legend>
+                  <label><input type="checkbox" name="gang" value="rattlesnakes" /> Rattlesnakes</label>
+                  <label><input type="checkbox" name="gang" value="coyotes" /> Coyotes</label>
+                  <label><input type="checkbox" name="gang" value="scorpions" /> Scorpions</label>
+                  <label><input type="checkbox" name="gang" value="vultures" /> Vultures</label>
+                </fieldset>
+                <button class="secondary wide-field">Enregistrer la configuration</button>
+              </form>
+            </article>
+            <article class="orga-card prep-rules">
+              <h2>Règles du jeu</h2>
+              <form id="gameplayForm"></form>
+              <button type="button" class="secondary" id="saveGameplayBtn">Enregistrer les règles</button>
+            </article>
+            <article class="orga-card prep-actions">
+              <h2>Préparer la distribution</h2>
+              <p>
+                « Nouvelle partie » remplace la partie précédente avec ces réglages. Téléchargez les cartes,
+                puis ouvrez les inscriptions dans Live.
+              </p>
+              <p id="draftNotice" class="draft" hidden>
+                Réglages modifiés. Enregistrez-les pour cette partie ou créez la suivante.
+              </p>
+              <div class="button-row">
+                <button id="newSessionBtn" type="button" class="new-game-btn">Nouvelle partie</button>
+                <button id="playerCardsPdf" data-player-cards type="button" class="secondary">
+                  Cartes joueurs — PDF A4 (9 par page)
+                </button>
+              </div>
+            </article>
+            <article class="orga-card prep-account">
+              <h2>Compte organisateur</h2>
+              <p id="orgaAccount">—</p>
+              <button id="logoutBtn" type="button" class="secondary">Se déconnecter</button>
+              <details>
+                <summary>Réinitialisation complète</summary>
+                <p>Efface les joueurs et la progression en conservant les réglages enregistrés.</p>
+                <button id="resetSessionBtn" type="button" class="danger">
+                  Réinitialiser la partie actuelle
+                </button>
+              </details>
+            </article>
+          </div>
+        </section>
 
-<section id="tab-content" class="tab-panel hidden"><article class="orga-card"><h2>Cartes et QR à imprimer</h2><p class="muted">Cartes joueurs western : surnom et QR code, 9 par page A4. Le PDF correspond au nombre de joueurs enregistré dans les paramètres.</p><div class="button-row"><button id="contentPlayerCardsPdf" data-player-cards type="button">Cartes joueurs — PDF A4</button><button id="printQrBtn" class="secondary" type="button">QR des objets et lieux</button></div></article><div class="subtabs"><button class="subtab active" data-content="items">Objets</button><button class="subtab" data-content="places">Lieux</button><button class="subtab" data-content="gangs">Bandes</button></div><article class="orga-card"><div id="contentEditors" class="editor-list"></div></article></section>
+        <section id="tab-announce" class="tab-panel hidden">
+          <div class="grid-2">
+            <article class="orga-card">
+              <h2>Gazette de Hot Spring</h2>
+              <form id="announceForm">
+                <label>Titre<input id="announceTitle" value="FLASH" maxlength="80" /></label
+                ><label
+                  >Message<textarea
+                    id="announceText"
+                    rows="5"
+                    required
+                    maxlength="500"
+                    placeholder="La banque vient d'être braquée !"
+                  ></textarea></label
+                ><button>Diffuser aux joueurs et sur grand écran</button
+                ><button id="clearAnnouncementBtn" type="button" class="secondary">Retirer l’annonce</button>
+              </form>
+            </article>
+            <article class="orga-card">
+              <h2>Annonce actuelle</h2>
+              <div id="currentAnnouncement" class="announcement-preview">Aucune annonce.</div>
+            </article>
+          </div>
+        </section>
 
-<section id="tab-settings" class="tab-panel hidden">
-<div class="prep-layout">
-  <article class="orga-card prep-session">
-    <h2>Configuration de la partie</h2>
-    <form id="sessionForm" class="form-grid">
-      <label class="wide-field">Nom de la partie<input name="name" maxlength="100"></label>
-      <label>Nombre de joueurs<input name="capacity" type="number" min="1" max="500" required></label>
-      <label>Nombre de chasseurs<input name="hunterTarget" type="number" min="0" max="500" required></label>
-      <fieldset class="gang-fields"><legend>Bandes actives</legend>
-        <label><input type="checkbox" name="gang" value="rattlesnakes"> Rattlesnakes</label>
-        <label><input type="checkbox" name="gang" value="coyotes"> Coyotes</label>
-        <label><input type="checkbox" name="gang" value="scorpions"> Scorpions</label>
-        <label><input type="checkbox" name="gang" value="vultures"> Vultures</label>
-      </fieldset>
-      <button class="secondary wide-field">Enregistrer la configuration actuelle</button>
-    </form>
-  </article>
-  <article class="orga-card prep-rules"><h2>Règles du jeu</h2>
-    <form id="gameplayForm"></form><button type="button" class="secondary" id="saveGameplayBtn">Enregistrer les règles actuelles</button>
-  </article>
-  <article class="orga-card prep-actions"><h2>Préparer la distribution</h2>
-    <p>« Nouvelle partie » applique les réglages ci-dessus et remplace la partie précédente. Ouvrez ensuite les inscriptions depuis Live.</p>
-    <div class="button-row"><button id="newSessionBtn" type="button" class="new-game-btn">NOUVELLE PARTIE</button>
-    <button id="playerCardsPdf" data-player-cards type="button" class="secondary">Cartes joueurs — PDF A4 (9 par page)</button></div>
-  </article>
-  <article class="orga-card prep-account"><h2>Compte organisateur</h2><p id="orgaAccount">—</p>
-    <button id="logoutBtn" type="button" class="secondary">Se déconnecter</button>
-    <details><summary>Réinitialisation complète</summary><p>Efface les joueurs et la progression en conservant les réglages enregistrés.</p>
-    <button id="resetSessionBtn" type="button" class="danger">Réinitialiser la partie actuelle</button></details>
-  </article>
-</div></section>
-
-<section id="tab-announce" class="tab-panel hidden"><div class="grid-2"><article class="orga-card"><h2>Gazette de Hot Spring</h2><form id="announceForm"><label>Titre<input id="announceTitle" value="FLASH"></label><label>Message<textarea id="announceText" rows="5" placeholder="La banque vient d'être braquée !"></textarea></label><button>ENVOYER À TOUS LES JOUEURS</button><button id="clearAnnouncementBtn" type="button" class="secondary">RETIRER L'ANNONCE</button></form></article><article class="orga-card"><h2>Annonce actuelle</h2><div id="currentAnnouncement" class="announcement-preview">Aucune annonce.</div></article></div></section>
-
-<section id="tab-history" class="tab-panel hidden"><article class="orga-card"><div class="card-head"><h2>Historique</h2><span class="muted">100 dernières actions</span></div><div id="historyList" class="history-list"></div></article></section>
-</section></main><script type="module" src="/orga.js?v=0849"></script></body></html>
+        <section id="tab-history" class="tab-panel hidden">
+          <article class="orga-card">
+            <div class="card-head">
+              <h2>Historique</h2>
+              <span class="muted">100 dernières actions</span>
+            </div>
+            <div id="historyList" class="history-list"></div>
+          </article>
+        </section>
+      </section>
+    </main>
+    <div id="feedback" role="status" hidden></div>
+    <dialog id="playerPanel" class="orga-card">
+      <div class="card-head">
+        <h2 id="playerTitle"></h2>
+        <button type="button" class="secondary" id="closePlayer">Fermer</button>
+      </div>
+      <form id="playerForm" class="form-grid">
+        <label
+          >Rôle<select name="role">
+            <option value="bandit">Bandit</option>
+            <option value="hunter">Chasseur</option>
+          </select></label
+        >
+        <label>Bande<select name="gangId"></select></label>
+        <label>Prime ($)<input name="bounty" type="number" min="0" step="any" required /></label>
+        <label
+          >Gains de chasse ($)<input name="hunterEarnings" type="number" min="0" step="any" required
+        /></label>
+        <label class="wide-field"
+          >Accorder une protection (minutes)<input
+            name="protection"
+            type="number"
+            min="1"
+            step="1"
+            placeholder="Conserver la protection actuelle"
+        /></label>
+        <p class="wide-field muted" id="playerNote"></p>
+        <button type="submit" class="wide-field">Enregistrer les modifications</button>
+      </form>
+      <div class="button-row">
+        <button id="clearProtection" class="secondary">Lever la protection</button
+        ><button id="cancelPlayerMission" class="secondary">Annuler la mission</button
+        ><button id="resetPlayer" class="danger">Réinitialiser le joueur</button>
+      </div>
+      <div id="playerError" role="alert"></div>
+    </dialog>
+    <script type="module" src="/orga.js?v=0850"></script>
+  </body>
+</html>

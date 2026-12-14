@@ -148,6 +148,11 @@ test('Partie HTTP de 30 joueurs : cycle complet et intégrité des scores', {tim
   const board=await read('publicBoards/gangs');
   for(const [id,score]of Object.entries(board.scores))assert.equal(score,players.filter(p=>p.gangId===id).reduce((s,p)=>s+p.bounty,0));
   assert.deepEqual((await invoke('refreshPublicBoards',bandits[0])).hunters,[]);
+  const chronicle = await read('publicBoards/chronicle');
+  assert.deepEqual(Object.keys(chronicle).sort(), ['captures','duels','escapes','lastEvent','missions','sabotages','sessionId','updatedAt']);
+  for (const key of ['missions','sabotages','captures','escapes','duels'])
+    assert.equal(chronicle[key],key === 'duels' ? stats.saloonDuels : stats[key],key);
+  assert.equal(chronicle.lastEvent,'sabotages');
   const afterPdf=await invoke('orgaPrintQr',orga,{format:'player-pdf',sessionId:'SESSION_001'});assert.equal(afterPdf.count,30);
   await invoke('orgaUpdateSession',orga,{patch:{status:'ended'}});
   const final=await invoke('refreshPublicBoards',bandits[0]);assert.equal(final.hunters.length,6);
@@ -155,6 +160,8 @@ test('Partie HTTP de 30 joueurs : cycle complet et intégrité des scores', {tim
   await rejects(invoke('requestMission',bandits[0]),'FAILED_PRECONDITION');
   assert.equal((await read('players/'+bandits[0].uid)).bounty,players.find(p=>p.uid===bandits[0].uid).bounty);
   await invoke('orgaResetSession',orga,{confirm:'RESET',sessionId:'SESSION_001'});
+  assert.equal((await read('publicBoards/chronicle')).missions,0);
+  assert.equal((await read('publicBoards/chronicle')).lastEvent,null);
   assert.equal((await db.collection('players').get()).size,0);assert.equal((await read('sessions/SESSION_001')).status,'preparation');
   await invoke('orgaUpdateSession',orga,{patch:{status:'open'}});
   assert.equal((await invoke('claimCharacter',people[0],{token:people[0].cardToken})).player.bounty,0);

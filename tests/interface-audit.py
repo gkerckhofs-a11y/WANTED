@@ -19,7 +19,7 @@ from playwright.sync_api import sync_playwright
 PUBLIC = Path(__file__).resolve().parents[1] / "public"
 SDK = """
 export const initializeApp = () => ({});
-export const getAuth = () => ({currentUser: window.user});
+export const getAuth = () => ({currentUser: window.user,authStateReady:async()=>{}});
 export const signInAnonymously = async () => ({});
 export const onAuthStateChanged = (auth, cb) => queueMicrotask(() => cb(window.user));
 export class GoogleAuthProvider {setCustomParameters() {}}
@@ -203,7 +203,9 @@ def audit(browser):
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     emit(page, "players", [{"id": "p1", "nickname": "Devil's Cut", "role": "bandit"}])
     page.locator('[data-tab="players"]').click()
-    page.get_by_role("button", name="Reset joueur").click()
+    page.get_by_role("button", name="Gérer", exact=True).click()
+    page.get_by_role("button", name="Réinitialiser le joueur").click()
+    page.locator("#closePlayer").click()
     results["Réinitialiser la carte Devil's Cut"] = {"erreurs": errors, "appels": page.evaluate("window.calls")}
     assert results["Duel en attente 1/2, tableau organisateur"]["compteur"] == "1"
     assert results["Paramètres non enregistrés pendant une inscription"] == "Titre en cours de saisie"
@@ -244,6 +246,66 @@ def audit(browser):
     emit(page, "sessions/session", {"status":"ended","capacity":30})
     assert page.locator("#contentPlayerCardsPdf").is_disabled()
     results["Configuration et cartes PDF"] = "Réglages saisis après clôture, création, téléchargement et affichage bureau/mobile."
+    page.context.close()
+    # Les contrôles restent cohérents même quand les abonnements arrivent dans le désordre.
+    page = open_page(browser, {"config/activeSession":{"sessionId":"session"},
+        "sessions/session":{"status":"pause","capacity":30,"activeGangIds":["coyotes","vultures"]},
+        "gangs":[{"id":"coyotes","name":"Coyotes"},{"id":"vultures","name":"Vultures"}],
+        "players":[{"id":"p1","nickname":"Mad Dog","role":"hunter","hunterEarnings":20}],
+        "items":[{"id":"sac","name":"Sac","qrToken":"QR_OBJ_001","category":"goods"}]},
+        "/orga.html", organizer=True)
+    assert page.locator('[data-status="open"]').inner_text().lower()=="reprendre"
+    assert page.locator('[data-status="pause"]').is_disabled()
+    page.locator('[data-status="open"]').click()
+    assert page.evaluate('window.requests.at(-1).data.patch.status')=="open"
+    emit(page,"sessions/session",{"status":"open","capacity":30,"activeGangIds":["coyotes","vultures"]})
+    page.locator('[data-go="players"][data-role=hunter]').click()
+    page.locator('[data-uid="p1"]').click()
+    page.locator('#playerForm [name=role]').select_option('bandit')
+    page.locator('#playerForm [name=gangId]').select_option('vultures')
+    page.locator('#playerForm [name=bounty]').fill("35")
+    page.locator('#playerForm button[type=submit]').click()
+    assert page.evaluate('window.requests.at(-1).data')=={"uid":"p1","patch":{"role":"bandit","gangId":"vultures","bounty":35}}
+    page.locator('[data-tab=content]').click()
+    page.locator('#contentEditors summary').click()
+    page.locator('[data-f=name]').first.fill("Sac d’or")
+    page.locator('[data-content=places]').click()
+    page.locator('[data-content=items]').click()
+    assert page.locator('#contentEditors [data-f=name]').input_value()=="Sac d’or"
+    emit(page,"sessions/session",{"status":"ended"})
+    page.locator('[data-content=gangs]').click()
+    assert page.locator('#contentEditors button:enabled').count()==0
+    assert page.locator('[data-status]:enabled').count()==0
+    assert page.locator('#openScreen').get_attribute('href')=='/projection'
+    results["Régie"] = "Reprise, modification du rôle et de la bande, brouillons et clôture validés."
+    page.context.close()
+
+    session={"name":"Test","capacity":30,"status":"open","counters":{"joined":30}}
+    page=open_page(browser,{"config/activeSession":{"sessionId":"session"},"sessions/session":session,
+        "publicBoards/mostWanted":{"sessionId":"session","entries":[{"nickname":"Kid","bounty":65}]},
+        "publicBoards/chronicle":{"sessionId":"session","missions":4,"lastEvent":"missions"},
+        "publicBoards/gangs":{"sessionId":"session","gangs":[{"id":"a","name":"Bleus"},{"id":"b","name":"Rouges"}],"scores":{"a":7,"b":12}},
+        "publicBoards/hunters":{"sessionId":"session","entries":[{"nickname":"Nom secret","earnings":2}]}},
+        "/projection.html")
+    page.locator("#ranking").get_by_text("Kid", exact=True).wait_for()
+    assert page.evaluate('Array.from(window.subscriptions.keys()).every(p=>p==="config/activeSession"||p==="sessions/session"||["gangs","mostWanted","chronicle","announcement"].includes(p.split("publicBoards/")[1]))')
+    assert page.locator("#standings li").first.locator(".name").inner_text()=="Rouges"
+    emit(page,"publicBoards/gangs",{"sessionId":"session","gangs":[{"id":"a","name":"Bleus"},{"id":"b","name":"Rouges"}],"scores":{"a":20,"b":12}})
+    assert page.locator("#standings li").first.locator(".name").inner_text()=="Bleus"
+    emit(page,"publicBoards/announcement",{"sessionId":"session","active":True,"title":"Gazette","text":"Au saloon !"})
+    assert page.locator("#news").inner_text()=="Au saloon !"
+    for width,height in [(1280,720),(1920,1080),(1024,768)]:
+        page.set_viewport_size({"width":width,"height":height})
+        assert page.evaluate('document.body.scrollWidth <= innerWidth && document.body.scrollHeight <= innerHeight+1')
+    emit(page,"sessions/session",{**session,"status":"pause"})
+    assert not page.evaluate('window.subscriptions.has("publicBoards/hunters")')
+    emit(page,"publicBoards/mostWanted",{"sessionId":"session","entries":[]})
+    emit(page,"sessions/session",{**session,"status":"ended"})
+    page.locator("#ranking").get_by_text("Nom secret").wait_for()
+    emit(page,"sessions/session",{**session,"status":"resetting"})
+    assert "Nom secret" not in page.locator('body').inner_text() and "Au saloon !" not in page.locator('body').inner_text()
+    assert not page.evaluate('window.subscriptions.has("publicBoards/hunters")')
+    results["Grand écran"] = "Classement, annonce et confidentialité des chasseurs en direct, en pause, à la clôture et à la remise à zéro."
     page.context.close()
     return results
 
