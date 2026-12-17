@@ -168,6 +168,22 @@ async function refreshLeaderboardsInternal(sessionId) {
   });
 }
 
+// Les arrivées touchent toutes le même compteur. Dans chaque instance, ne pas
+// conserver en parallèle plusieurs verrous de lecture sur la session à modifier.
+// La transaction reste l'autorité entre instances et revérifie la capacité.
+let admissionTail = Promise.resolve();
+async function admitInOrder(operation) {
+  const previous = admissionTail;
+  let release;
+  admissionTail = new Promise(resolve => { release = resolve; });
+  await previous;
+  try {
+    return await db.runTransaction(operation);
+  } finally {
+    release();
+  }
+}
+
 exports.claimCharacter = onCall(async (request) => {
   const uid = requireAuth(request);
   const token = String(request.data?.token || "").trim();
@@ -176,7 +192,7 @@ exports.claimCharacter = onCall(async (request) => {
   }
 
   const playerRef = db.collection("players").doc(uid);
-  return db.runTransaction(async tx => {
+  return admitInOrder(async tx => {
     const playerNow = await tx.get(playerRef);
     if (playerNow.exists) return { ok: true, alreadyClaimed: true, player: playerNow.data() };
 
@@ -566,6 +582,7 @@ exports.confirmRecruitment = onCall(async (request) => {
 
     tx.update(targetRef, {
       activeParticipationMissionId: missionId,
+      waitingForAccusation: null,
       lastNotice: {
         type: "MISSION_JOIN",
         title: "Vous rejoignez un coup",
@@ -797,6 +814,10 @@ exports.resolveMission = onCall(async (request) => {
     const share = Number(mission.sharePerPerson || 0);
 
     if (hunters.length > 0) {
+      // Seul le porteur lit la mission. Les complices reçoivent le même état privé.
+      for (const p of players) {
+        if (p.uid !== uid) tx.update(p.ref, { waitingForAccusation: missionRef.id });
+      }
       tx.update(missionRef, {
         status: "sabotaged_pending_accusation",
         sabotageDetected: true,
@@ -829,6 +850,7 @@ exports.resolveMission = onCall(async (request) => {
         activeParticipationMissionId: p.uid === uid ? p.activeParticipationMissionId || null : null,
         lastNotice: {
           type: "MISSION_SUCCESS",
+          resultAmount: share,
           title: "Coup réussi",
           text: `Votre part du butin : $${share}. Votre prime augmente d'autant.`,
           at: Timestamp.now()
@@ -945,8 +967,10 @@ exports.accuseSaboteur = onCall(async (request) => {
           bounty: Number(p.bounty || 0) + recoveryEach,
           activeMissionId: p.uid === uid ? null : p.activeMissionId || null,
           activeParticipationMissionId: p.uid === uid ? p.activeParticipationMissionId || null : null,
+          waitingForAccusation: null,
           lastNotice: {
             type: "SABOTEUR_CAUGHT",
+            resultAmount: recoveryEach,
             title: "Traître démasqué",
             text: `Vous récupérez $${recoveryEach} sur votre part.`,
             at: Timestamp.now()
@@ -960,8 +984,10 @@ exports.accuseSaboteur = onCall(async (request) => {
         tx.update(h.ref, {
           activeParticipationMissionId: null,
           sabotageCooldownUntil: cooldownUntil,
+          waitingForAccusation: null,
           lastNotice: {
             type: "HUNTER_EXPOSED",
+            resultAmount: 0,
             title: "Vous avez été démasqué",
             text: "Les bandits ont correctement identifié un chasseur infiltré. Aucun gain de sabotage.",
             at: Timestamp.now()
@@ -974,8 +1000,10 @@ exports.accuseSaboteur = onCall(async (request) => {
         tx.update(p.ref, {
           activeMissionId: p.uid === uid ? null : p.activeMissionId || null,
           activeParticipationMissionId: p.uid === uid ? p.activeParticipationMissionId || null : null,
+          waitingForAccusation: null,
           lastNotice: {
             type: "SABOTAGE_LOSS",
+            resultAmount: 0,
             title: "Mauvaise accusation",
             text: "Le vrai chasseur vous échappe. Vous ne gagnez rien.",
             at: Timestamp.now()
@@ -989,8 +1017,10 @@ exports.accuseSaboteur = onCall(async (request) => {
           hunterEarnings: Number(h.hunterEarnings || 0) + hunterReward,
           activeParticipationMissionId: null,
           sabotageCooldownUntil: cooldownUntil,
+          waitingForAccusation: null,
           lastNotice: {
             type: "SABOTAGE_WIN",
+            resultAmount: hunterReward,
             title: "Sabotage réussi",
             text: `Votre couverture tient. Vous gagnez $${hunterReward}.`,
             at: Timestamp.now()

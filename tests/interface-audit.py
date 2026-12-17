@@ -28,6 +28,7 @@ export const browserLocalPersistence = {}, signOut = async () => {}, signInWithP
 export const getFirestore = () => ({}), getFunctions = () => ({});
 export const doc = (_, ...p) => p.join('/'), collection = (_, name) => name;
 export const query = ref => ref, where = () => ({}), orderBy = where, limit = where, getDoc = where;
+export const getDocFromServer = async path => ({exists:()=>!!window.documents[path], data:()=>window.documents[path]});
 export function onSnapshot(path, ...args) {
   const cb = args.find(arg => typeof arg === "function");
   const update = () => {
@@ -43,6 +44,11 @@ export const httpsCallable = (_, name) => async (data) => {
   window.calls.push(name); window.requests.push({name, data});
   if (name === 'orgaPrintQr' && data?.format === 'player-pdf') return {data:{pdf:btoa('%PDF-1.7'),name:'Convoi',count:30}};
   if (name === 'orgaPrintQr') return {data:{html:'<!doctype html><h1>Planches de test</h1>'}};
+  if (name === 'resolveMission') {
+    if (window.disconnect) throw new Error("Connexion interrompue");
+    return {data:{status:"sabotaged"}};
+  }
+  if (name === 'prepareRecruitment') return {data:{nickname:data.nickname}};
   if (name === 'claimCharacter') throw new Error('Cette carte est déjà utilisée.');
   return {data: {ok: true}};
 };
@@ -186,6 +192,109 @@ def audit(browser):
     page.locator("#sabotagePanel").wait_for()
     assert not page.locator("#abandonMissionBtn").is_visible() and page.locator("#suspectButtons button").is_visible()
     results["Sabotage"] = "L’accusation est accessible et l’abandon est masqué."
+    page.context.close()
+
+    page = open_page(browser, {"players/audit":bandit, "sessions/session":{"status":"open"}})
+    page.set_default_timeout(4500)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    visible = page.is_visible
+    def in_view(selector):
+        return page.locator(selector).evaluate("""el=>{
+          const b=el.getBoundingClientRect();
+          return b.top>=0 && b.bottom<=innerHeight && b.left>=0 && b.right<=innerWidth &&
+            el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+        }""")
+    emit(page,"publicBoards/journal",{"entries":[{"id":i+1,"title":"Objectif validé","atMs":i+1} for i in range(10)]})
+    assert not visible("#roleBadge") and not visible("#journalList")
+    for width,height in [(360,640),(390,844),(430,932)]:
+        page.set_viewport_size({"width":width,"height":height})
+        assert in_view("#requestMissionBtn")
+    page.click("#privateCard summary")
+    assert visible("#roleBadge")
+    page.click('[data-nav="rules"]')
+    page.click('[data-nav="missions"]')
+    assert not visible("#roleBadge")
+    emit(page,"sessions/session",{"status":"pause"})
+    assert page.is_disabled("#requestMissionBtn") and "pause" in page.inner_text("#actionHint")
+    emit(page,"sessions/session",{"status":"open"})
+    emit(page,"config/gameplay",{"missionsEnabled":False})
+    assert page.is_disabled("#requestMissionBtn")
+    emit(page,"config/gameplay",{"missionsEnabled":True})
+    page.click("#requestMissionBtn")
+    assert page.evaluate("window.calls.includes('requestMission')")
+    m = {**mission, "status":"active","participants":mission["participants"][:1],"requiredAccomplices":1,
+         "sharePerPerson":10, "places":[{"name":"Banque","scanned":False}]}
+    emit(page,"missions/m",m)
+    emit(page,"players/audit",{**bandit,"activeMissionId":"m"})
+    page.get_by_role("button",name="Recruter un complice").click()
+    assert page.evaluate("document.activeElement.id")== "recruitNickname"
+    page.click("#recruitForm button")
+    assert visible("#recruitError")
+    page.fill("#recruitNickname","Red Fox")
+    page.click("#nextAction")
+    assert visible("#pendingRecruitCard")
+    page.click("#cancelRecruitBtn")
+    assert visible("#recruitForm")
+    m["participants"]=mission["participants"]
+    emit(page,"missions/m",m)
+    assert page.inner_text("#nextAction")=="Scanner le lieu"
+    m["places"][0]["scanned"]=True
+    emit(page,"missions/m",m)
+    assert page.inner_text("#nextAction")=="Tenter le coup"
+    page.evaluate("window.disconnect=true")
+    page.click("#nextAction")
+    page.click("#westernConfirmOk")
+    page.locator("#westernToastTitle",has_text="NON CONFIRMÉ").wait_for()
+    assert page.is_disabled("#resolveMissionBtn") and not visible("#duelResultModal")
+    page.evaluate("window.disconnect=false")
+    page.click("#nextAction")
+    page.locator("#nextAction",has_text="Tenter le coup").wait_for()
+    page.click("#nextAction")
+    page.click("#westernConfirmOk")
+    emit(page,"missions/m",mission)
+    assert "neutral" in page.get_attribute("#westernToast","class") and not visible("#duelResultModal")
+    assert page.inner_text("#nextAction")=="Choisir un suspect"
+    page.click("#nextAction")
+    assert in_view("#suspectButtons button")
+    emit(page,"players/audit",{**bandit,"activeParticipationMissionId":"m","waitingForAccusation":"m"})
+    assert page.is_disabled("#participationScanBtn") and not visible("#suspectButtons")
+    emit(page,"players/audit",{**bandit,"role":"hunter"})
+    page.click("#captureForm button")
+    assert visible("#captureError")
+    emit(page,"config/gameplay",{"capturesEnabled":False})
+    assert page.is_disabled("#captureNickname")
+    emit(page,"config/gameplay",{"capturesEnabled":True})
+    results["Commandes joueur"] = "Trois formats, confidentialité, pause, recrutement, capture, vérification après coupure et sabotage."
+
+    for i,kind in enumerate(["MISSION_SUCCESS","SABOTAGE_LOSS","SALOON_DUEL_WIN","SALOON_DUEL_LOSS",
+                             "SABOTEUR_CAUGHT","HUNTER_EXPOSED","SABOTAGE_WIN","CAPTURE_WIN","CAPTURE_FAIL","CAPTURE_LOSS","ESCAPE_WIN"]):
+        notice={"type":kind,"at":10000+i,"text":"Verdict du test","resultAmount":0 if i==1 else 10}
+        if i==3:
+            notice.pop("resultAmount")
+            notice["resultAmountText"]="-$10"
+        if i==4:
+            page.emulate_media(reduced_motion="reduce")
+        record={**bandit,"lastNotice":notice}
+        page.evaluate("window.simulateCache=true")
+        emit(page,"players/audit",record)
+        assert not visible("#duelResultModal")
+        page.evaluate("window.simulateCache=false")
+        emit(page,"players/audit",record)
+        page.locator("#verdictArt svg").wait_for()
+        assert page.inner_text("#duelResultAmount")==("0 $" if i==1 else "-$10" if i==3 else "+10 $")
+        if i==4:
+            assert not page.evaluate("document.querySelector('#verdictArt').getAnimations({subtree:true}).length")
+        for width,height in [(360,640),(844,390),(640,360)]:
+            page.set_viewport_size({"width":width,"height":height})
+            assert in_view("#duelResultClose"), (width,kind)
+        page.click("#duelResultClose")
+        emit(page,"players/audit",record)
+        assert not visible("#duelResultModal")
+    emit(page,"sessions/session",{"status":"ended"})
+    assert visible("#screenWanted") and not visible("#nextAction")
+    assert not errors,errors
+    results["Verdicts"] = "Onze issues, montants, cache, non-répétition, mouvement réduit et bouton accessible en paysage."
     page.context.close()
 
     page = open_page(browser, {"config/activeSession":{"sessionId":"session"}, "sessions/session":{"status":"open"},

@@ -117,9 +117,7 @@ body{padding-bottom:82px}
 @media(max-width:520px){.duel-emblem{width:min(150px,48vw)}}
 
 
-/* BUILD 0.8.4 — résultats de duel immersifs */
-.duel-result-modal{position:fixed;z-index:1400;inset:0;background:radial-gradient(circle at center,rgba(54,33,20,.68),rgba(15,10,7,.92));display:grid;place-items:center;padding:18px;animation:duelResultBackdrop .22s ease-out}.duel-result-modal.hidden{display:none}.duel-result-card{width:min(520px,100%);text-align:center;background:linear-gradient(180deg,#f0dfb7,#d6b476);color:#2b2118;border:4px double #68452b;border-radius:14px;padding:18px 18px 20px;box-shadow:0 20px 70px rgba(0,0,0,.62),inset 0 0 0 2px rgba(255,255,255,.2);animation:duelResultCardIn .34s cubic-bezier(.2,.9,.25,1.15)}.duel-result-card.success{border-color:#596143}.duel-result-card.error{border-color:#8b3f2f}.duel-result-image{display:block;width:min(220px,60vw);height:auto;margin:4px auto 6px;filter:drop-shadow(0 6px 7px rgba(39,25,16,.28));animation:duelGunsIn .42s ease-out}.duel-result-card h2{font-size:34px;line-height:1.02;margin:4px 0 10px;text-transform:uppercase}.duel-result-card p{font-size:17px;line-height:1.45;margin:8px auto 17px;max-width:430px}.duel-result-amount{display:inline-block;margin:2px auto 5px;padding:6px 15px;background:#352316;color:#f1cf7e;border:2px solid #8b6234;border-radius:999px;font-family:Georgia,serif;font-size:28px;font-weight:900;letter-spacing:.02em}.duel-result-card.error .duel-result-amount{background:#692f25}.duel-result-card button{min-width:180px}.duel-result-modal.result-flash .duel-result-card{animation:duelResultCardIn .34s cubic-bezier(.2,.9,.25,1.15),duelResultPulse .5s .36s ease-out}@keyframes duelResultBackdrop{from{opacity:0}to{opacity:1}}@keyframes duelResultCardIn{from{opacity:0;transform:translateY(24px) scale(.92) rotate(-1deg)}to{opacity:1;transform:none}}@keyframes duelGunsIn{from{opacity:0;transform:scale(.65) rotate(-8deg)}to{opacity:1;transform:none}}@keyframes duelResultPulse{0%{transform:scale(1)}50%{transform:scale(1.025)}100%{transform:scale(1)}}
-@media(max-width:520px){.duel-result-card h2{font-size:28px}.duel-result-card p{font-size:15px}.duel-result-image{width:min(180px,58vw)}.duel-result-amount{font-size:24px}}
+
 
 
 /* HOTFIX 0.8.4.2 — mise en scène avant duel */
@@ -167,3 +165,89 @@ body.duel-focus #duelWaiting{text-align:center;font-weight:800;min-height:24px}
   body.duel-focus #duelPanel .duel-score{margin-top:10px}
   body.duel-focus #duelPanel .duel-moves{gap:7px}
 }
+@font-face{font-family:Rye;src:url("/assets/rye/Rye-Regular.ttf") format("truetype");font-display:swap}
+html{scroll-padding-bottom:calc(169px + env(safe-area-inset-bottom))}
+body{padding:0}
+.app-shell{padding:12px 12px calc(180px + env(safe-area-inset-bottom))}
+.masthead{padding:8px 0 16px}
+.masthead h1,.identity-card h2,#duelResultTitle,#missionTitle{font-family:Rye,Georgia,serif;font-weight:400}
+.masthead h1{font-size:clamp(34px,10vw,50px)}
+body:has(#playerView:not(.hidden)) .masthead{display:flex;align-items:center;justify-content:space-between;padding:4px 3px 14px}
+body:has(#playerView:not(.hidden)) .masthead h1{order:-1;font-size:26px;margin:0}
+body:has(#playerView:not(.hidden)) .masthead p{display:none}
+body:has(#playerView:not(.hidden)) .masthead .eyebrow{font-size:10px;letter-spacing:.08em;text-align:right}
+.player-name{display:flex;justify-content:space-between;align-items:center}
+.player-name strong{color:#ffda8c;font:800 17px Arial,sans-serif}
+.identity-card{padding:13px 15px 3px;background:#39291f;color:#fce8bc}
+.identity-card h2{font-size:31px;margin:3px 0 10px;overflow-wrap:anywhere}
+#privateCard{border-top:1px dashed #aa8e67}
+#privateCard .label{color:#ffe0a2}
+#privateCard[open]{padding-bottom:10px}
+#privateCard .recognition{border-color:#aa8e67}
+#journalPanel{padding:4px 14px}
+#journalCount{float:right;color:#89331e}
+summary{cursor:pointer;min-height:44px;font:700 15px/1.35 Arial,sans-serif;padding:12px 0}
+#missionTitle{font-size:26px;margin:5px 0 10px}
+.hero-image img{aspect-ratio:2.5/1}
+.progress-track{margin-top:4px;height:9px}
+.progress-fill{background:var(--rust)}
+#missionPanel .loot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#missionPanel .loot-grid .label{letter-spacing:.04em}
+#missionPanel .loot-grid div{padding:9px}
+.capture-box{margin:0 0 20px;border:0;padding:0}
+#captureForm button,#recruitForm button,#banditDuelScanBtn{width:100%;font-size:16px}
+#saloon{text-align:center}
+.duel-mini-emblem img{width:106px;max-height:68px;object-fit:contain}
+#saloon h3{margin:7px 0;font-size:24px}
+#saloon p,#tierHint,#participationPanel p{font-size:14px;color:#523d29}
+#banditPanel{text-align:center;padding:15px}
+#banditPanel h2{margin:8px 0;font:400 24px Rye,Georgia,serif}
+.player-name .bounty-delta{font-size:14px;position:static;margin-left:6px}
+#privateCard[open] summary{color:#ffda8c}
+#tierHint{margin:4px 0 0}
+.field-error:not(:empty){display:block;font:700 15px Arial,sans-serif;color:#7e2618;margin:0 0 12px}
+[aria-invalid=true]{outline:2px solid #8b3f2f}
+#actionDock{position:fixed;z-index:79;left:50%;transform:translateX(-50%);bottom:calc(70px + env(safe-area-inset-bottom));width:min(760px,100%);background:#241b15;color:#ffebbf;padding:8px 12px;text-align:center;border-top:1px solid #8b6b3f;box-shadow:0 -6px 16px #21160e40}
+#actionDock button{width:100%;min-height:48px;background:linear-gradient(#ffe1a0,#f1b458);color:#281810;font-size:17px}
+#actionHint{font:700 14px/1.3 Arial,sans-serif;overflow-wrap:anywhere;max-height:2.6em;overflow:auto}
+#actionHint:empty{display:none}
+#actionHint:not(:empty){margin:0 0 6px}
+#actionDock:has(button:not(.hidden)) + .bottom-nav{box-shadow:none}
+body.duel-focus #actionDock{display:none}
+#retryScan{margin-top:8px}
+#duelResultModal{border:0;width:min(410px,95vw);max-width:100%;padding:0;background:#ffe5af;max-height:94vh;max-height:94dvh;overflow:auto;overscroll-behavior:contain;border-radius:14px;color:#2d1b14;box-shadow:0 0 0 3px #cf9449,0 12px 36px #160c08aa}
+#duelResultModal::backdrop{background:#21140d}
+#duelResultCard{text-align:center;border:3px solid #291712;border-radius:14px;overflow:clip;background:radial-gradient(#fff5d5,#eec680)}
+#verdictLabel{background:#291813;color:#ffda8a;padding:14px 0;font-size:13px}
+#verdictArt svg{display:block;border-bottom:3px solid #291712}
+#duelResultTitle{font-size:clamp(22px,6vw,29px);line-height:1.13;margin:14px 8px 9px}
+#duelResultAmount{display:inline-block;font:900 25px/1.2 Georgia,serif;color:#fff4d8;background:#205646;border-radius:50px;padding:4px 17px}
+.loss #duelResultAmount{background:#8c3020}
+#duelResultText{font:16px/1.35 Arial,sans-serif;overflow-wrap:anywhere;margin:11px 15px}
+#duelResultClose{position:sticky;bottom:6px;min-width:60%;margin:1px 0 12px}
+@media (max-height:540px) and (orientation:landscape){
+ #duelResultModal{width:min(690px,94vw)}
+ #duelResultCard{display:grid;grid-template-columns:40% 1fr;align-items:center;justify-items:center}
+ #verdictArt{grid-area:1/1/6/2;width:100%}
+ #verdictArt svg{border-bottom:0}
+ #verdictLabel{width:100%;padding:9px}
+ #duelResultTitle{margin:8px;font-size:22px}
+ #duelResultText{margin:6px 12px;font-size:15px}
+ #duelResultAmount{font-size:20px}
+ #actionDock{display:flex;align-items:center;gap:8px;padding:4px 10px}
+ #actionDock button{flex:1}
+ #actionDock #actionHint{flex:1;margin:0}
+}
+@media(max-height:540px) and (orientation:portrait){#verdictArt svg{max-height:120px}}
+.bounce{animation:bounce .73s both}.toss{animation:toss .72s both}.spark{animation:spark .46s both}.dust{opacity:0;animation:dust .46s both}.flop{animation:flop .77s both}.fly{animation:fly .78s both}.trail{animation:trail .6s .45s both}.rise{animation:rise .37s both}.drop{animation:drop .82s both}.tip{animation:tip .94s both}
+@keyframes bounce{0%{transform:translateY(158px) scale(1.35,.65)}32%{transform:translateY(-28px) scale(.93,1.1) rotate(-8deg)}56%{transform:translateY(9px) scale(1.16,.83)}80%{transform:translateY(-5px) rotate(4deg)}}
+@keyframes toss{0%{transform:translateY(115px) scale(0) rotate(-250deg)}52%{transform:translateY(-22px) scale(.77,1.15) rotate(40deg)}86%{transform:translateY(4px) scale(1.1,.94) rotate(-10deg)}}
+@keyframes spark{0%{transform:scale(0) rotate(80deg)}55%{transform:scale(1.45) rotate(-10deg)}}
+@keyframes dust{0%{opacity:1;transform:scale(0)}48%{opacity:1;transform:translateX(-22px) scale(1.2)}100%{opacity:0;transform:translate(-46px,-8px) scale(1.2)}}
+@keyframes flop{0%{transform:translateY(-110px) scale(.87,2.1) rotate(-6deg)}25%{transform:translateY(-119px) scale(.93,2.3) rotate(6deg)}62%{transform:translateY(25px) scale(1.16,.5)}84%{transform:translateY(-12px) scale(.97,1.28)}}
+@keyframes fly{0%{transform:translate(-46px,87px) scale(0)}25%{transform:translate(-35px,52px)}50%{transform:translate(-75px,24px) rotate(-32deg)}70%{transform:translate(-72px,41px) rotate(22deg)}}
+@keyframes trail{from{opacity:0}to{opacity:.7}}
+@keyframes rise{from{transform:translateY(160px)}70%{transform:translateY(-7px)}}
+@keyframes drop{0%{transform:translateY(-228px) rotate(-44deg)}47%{transform:translateY(13px) rotate(4deg)}70%{transform:translateY(-17px) rotate(-12deg)}85%{transform:translateY(4px)}}
+@keyframes tip{0%{transform:translateY(144px)}23%{transform:translateY(-4px)}52%{transform:translateY(-13px) rotate(-9deg)}81%{transform:translateY(5px) rotate(7deg)}}
+@media(prefers-reduced-motion:reduce){#verdictArt *, .app-screen,.western-toast,.bounty-delta{animation:none!important}}

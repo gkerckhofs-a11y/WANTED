@@ -70,6 +70,7 @@ async function infiltrate() {
   await recruit(m, 3);
   await scan(m, 3);
   assert.equal((await call("resolveMission", "p2")).status, "sabotaged");
+  for (const uid of ["p1", "p3"]) assert.equal((await read("players/" + uid)).waitingForAccusation, m.id);
   return m;
 }
 
@@ -92,6 +93,7 @@ for (const template of catalog.templates) {
     for (let i = 0; i < m.requiredAccomplices; i++) {
       const p = await read("players/p" + (i + 3));
       assert.equal(p.bounty, template.sharePerPerson);
+      assert.equal(p.lastNotice.resultAmount, template.sharePerPerson);
       assert.equal(p.activeParticipationMissionId, null);
     }
   });
@@ -106,6 +108,13 @@ for (const correct of [true, false]) {
     const hunter = await read("players/p1");
     assert.equal(hunter.hunterEarnings, correct ? 0 : 10);
     assert.equal(hunter.activeParticipationMissionId, null);
+    assert.equal(hunter.waitingForAccusation, null);
+    assert.equal(hunter.lastNotice.resultAmount, correct ? 0 : 10);
+    for (const uid of ["p2","p3"]) {
+      const bandit = await read("players/" + uid);
+      assert.equal(bandit.waitingForAccusation, null);
+      assert.equal(bandit.lastNotice.resultAmount, correct ? 5 : 0);
+    }
     assert.ok(hunter.sabotageCooldownUntil.toMillis() > Date.now());
   });
 }

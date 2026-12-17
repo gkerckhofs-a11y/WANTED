@@ -1,6 +1,7 @@
+import { isVerdict, presentVerdict, hideDuelResult } from "./verdict.js?v=0860";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInAnonymously } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js";
-import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
+import { getFirestore, doc, onSnapshot, getDocFromServer } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-functions.js";
 import { firebaseConfig, REGION } from "/firebase-config.js";
 
@@ -70,7 +71,175 @@ function setStatus(text) {
 }
 
 let toastTimer = null;
-let duelResultTimer = null;
+let activeScreen = "missions";
+const screenPositions = new Map();
+let privateTimer, verdictPending, resolving, unconfirmed;
+let closedConfirmed = false;
+const isWaiting = p => Boolean(p?.activeParticipationMissionId && p.waitingForAccusation === p.activeParticipationMissionId);
+function conceal() {
+  $("privateCard").open = false;
+  $("journalPanel").open = false;
+}
+$("privateCard").addEventListener("toggle", () => {
+  clearTimeout(privateTimer);
+  if ($("privateCard").open) privateTimer = setTimeout(()=> $("privateCard").open=false,8000);
+});
+document.addEventListener("visibilitychange",()=>{
+  if (document.hidden) { conceal(); hideDuelResult(); }
+  else flushVerdict();
+});
+window.addEventListener("pagehide",conceal);
+
+function flushVerdict(){
+  if (!verdictPending || document.hidden || sessionStatus!=="open" || currentPlayer?.activeDuelId || currentDuel) return;
+  const notice = verdictPending;
+  verdictPending=null;
+  conceal();
+  hideWesternToast();
+  presentVerdict(notice,duelResultStorageKey(),journalMillis(notice.at));
+}
+function setDock(hint, label, action) {
+  $("actionHint").textContent=hint;
+  const show=activeScreen==="missions" && Boolean(label);
+  const request = action==="request";
+  $("requestMissionBtn").classList.toggle("hidden", !show || !request);
+  $("requestMissionBtn").disabled=!show || !request;
+  $("nextAction").classList.toggle("hidden", !show || request);
+  $("nextAction").textContent=label || "";
+  $("nextAction").onclick=show && !request ? action : null;
+  $("actionDock").classList.toggle("hidden", !currentPlayer || (!show && !hint) ||
+    (sessionStatus==="open" && activeScreen!=="missions"));
+}
+function jumpTo(id) {
+  const target=$(id);
+  if (target.matches("input")) target.focus({preventScroll:true});
+  target.scrollIntoView({block:"center"});
+}
+function enableGroup(selector, enabled){
+  document.querySelectorAll(selector).forEach(el=>{el.disabled=!enabled});
+}
+function duelAllowed(duel) {
+  return gameplaySettings[duel.type==="bandit"?"banditDuelsEnabled":"capturesEnabled"]!==false;
+}
+function updateActions(){
+  const p=currentPlayer, m=currentMission;
+  if (!p) return setDock("");
+  const open=sessionStatus==="open";
+  const canPlay=open && !p.activeDuelId;
+  const missions=canPlay && gameplaySettings.missionsEnabled!==false;
+  const capture=canPlay && gameplaySettings.capturesEnabled!==false &&
+    (!p.activeParticipationMissionId || gameplaySettings.captureDuringMission);
+  const verifying=unconfirmed && unconfirmed.id===m?.id;
+  const locked=Boolean(resolving || verifying);
+  enableGroup("#missionPanel button,#missionPanel input",missions && !locked);
+  enableGroup("#hunterPanel button,#hunterPanel input",capture);
+  $("participationScanBtn").disabled=!missions || isWaiting(p);
+  $("banditDuelScanBtn").disabled=!canPlay || gameplaySettings.banditDuelsEnabled===false;
+
+  if(!missions || locked || isWaiting(p)) {
+    if (!$("westernConfirm").classList.contains("hidden")) $("westernConfirmCancel").click();
+  }
+  if(scannerMode && scannerMode!=="claim" && (!canPlay ||
+    (scannerMode==="capture" ? !capture : scannerMode==="bandit-duel" ? $("banditDuelScanBtn").disabled : !missions || isWaiting(p)))) closeScanner();
+  if (!open) {
+    hideDuelResult();
+    return setDock(({pause:"Partie en pause · En attente de la reprise",ended:closedConfirmed?"Partie terminée · Consultez le palmarès":"Vérification de la clôture…",resetting:"Nouvelle partie en préparation…"})[sessionStatus] || "En attente de l’ouverture de la partie…");
+  }
+  if(p.activeDuelId) return setDock(currentDuel && !duelAllowed(currentDuel)?"Duel suspendu par la régie":"Duel en cours…");
+  if (p.activeParticipationMissionId && missions) {
+    if (isWaiting(p)) return setDock("Coup saboté · Le porteur doit choisir un suspect.");
+    return setDock("Votre scan compte pour toute l’équipe","Scanner pour l’équipe",()=>$("participationScanBtn").click());
+  }
+  if (p.role==="hunter"){
+    if (!capture) return setDock("Capture indisponible pour le moment");
+    const hunt=pendingCapture();
+    if(hunt) return setDock("Cible · "+hunt.nickname,"Scanner sa carte",()=>$("scanCaptureBtn").click());
+    if ($("captureNickname").value.trim()) return setDock("Confirmez le surnom de la cible","Préparer la capture",()=>$("captureForm").requestSubmit());
+    return setDock("Identifiez votre cible par son surnom","Préparer une capture",()=>jumpTo("captureNickname"));
+  }
+  if(!missions) return setDock("Missions suspendues par la régie");
+  if (!p.activeMissionId) return setDock("Un contrat vous attend à Hot Spring","Nouvelle mission","request");
+  if (!m || m.id!==p.activeMissionId || resolving) return setDock("Synchronisation du coup…");
+  if(verifying) return setDock("Résultat non confirmé","Vérifier le résultat",()=>verifyMission(unconfirmed));
+  if (m.status==="sabotaged_pending_accusation") return setDock("Sabotage ! Une seule accusation possible","Choisir un suspect",()=>jumpTo("sabotagePanel"));
+  if (m.status!=="active") return setDock("Verdict en cours…");
+  if (missionReady(m)) return setDock("Équipe prête · Votre part "+Number(m.sharePerPerson||0)+" $","Tenter le coup",()=>$("resolveMissionBtn").click());
+  const recruit=pendingRecruitment();
+  const missing=Number(m.requiredAccomplices||0)+1-(m.participants?.length||1);
+  if (missing>0 && recruit?.missionId===m.id) return setDock("Complice · "+recruit.nickname,"Scanner sa carte",()=>$("scanRecruitBtn").click());
+  if (missing>0 && $("recruitNickname").value.trim()) return setDock("Confirmez le surnom du complice","Préparer le recrutement",()=>$("recruitForm").requestSubmit());
+  if (missing>0) return setDock(missing===1?"Il manque un complice":("Il manque "+missing+" complices"),"Recruter un complice",()=>jumpTo("recruitNickname"));
+  const item=m.items?.find(x=>!x.scanned);
+  const place=m.places?.find(x=>!x.scanned);
+  return setDock("À trouver · "+(item?.name||place?.name||"Objectif"),item && place?"Scanner un objet ou un lieu":item?"Scanner l’objet":"Scanner le lieu",()=>$("missionScanBtn").click());
+}
+function validateName(prefix) {
+  const input=$(prefix+"Nickname"), error=$(prefix+"Error");
+  const name=input.value.trim();
+  if(!name){
+    error.textContent="Entrez le surnom exact.";
+    input.setAttribute("aria-invalid","true");
+    input.setAttribute("aria-describedby",error.id);
+    input.focus();
+  }
+  return name;
+}
+for(const prefix of ["capture","recruit"]){
+  $(prefix+"Nickname").addEventListener("input",event=>{
+    event.target.removeAttribute("aria-invalid");
+    $(prefix+"Error").textContent="";
+    updateActions();
+  });
+}
+function retryScan(mode){
+  $("retryScan").classList.remove("hidden");
+  $("retryScan").onclick=()=>{
+    hideWesternToast();
+    if (mode==="mission") return $(currentPlayer?.activeMissionId?"missionScanBtn":"participationScanBtn").click();
+    $(mode==="capture"?"scanCaptureBtn":mode==="recruit"?"scanRecruitBtn":"banditDuelScanBtn").click();
+  };
+}
+// Après une réponse perdue, relire la mission côté serveur avant de permettre un autre envoi.
+async function verifyMission(expected){
+  if (!expected || expected!==unconfirmed || resolving) return;
+  resolving=true; updateActions();
+  try{
+    const snap=await getDocFromServer(doc(db,"missions",expected.id));
+    if (unconfirmed!==expected || currentMission?.id!==expected.id) return;
+    if(snap.exists() && snap.data().status===expected.status){
+      unconfirmed=null;
+      showWesternToast("Le coup n’a pas avancé. Vous pouvez réessayer.",{title:"ÉTAT VÉRIFIÉ",journal:false});
+    }else if(snap.exists()){
+      unconfirmed=null;
+      currentMission={...snap.data(), id:snap.id};
+      renderMission(currentMission);
+    }
+  }catch{
+    if(unconfirmed===expected) showWesternToast("Vérifiez votre connexion, puis consultez à nouveau le résultat.",{title:"RÉSULTAT NON CONFIRMÉ",journal:false});
+  }finally{resolving=false;updateActions()}
+}
+async function submitVerdict(m, nickname){
+  if (!m || currentMission?.id!==m.id || currentMission.status!==m.status || resolving || unconfirmed ||
+      sessionStatus!=="open" || currentPlayer?.activeDuelId || gameplaySettings.missionsEnabled===false) return;
+  resolving=true; updateActions();
+  loader(true,"Le coup se joue…");
+  try{
+    const result=nickname ? await accuseSaboteur({missionId:m.id,nickname}) : await resolveMission();
+    if (result.data.status==="sabotaged" && currentPlayer?.activeMissionId===m.id){
+      showWesternToast("Qui accusez-vous ? Vous avez une seule chance.",{title:"SABOTAGE !",tone:"neutral"});
+    }
+    // La notification privée est la seule source du verdict et du montant.
+  }catch(err){
+    if (currentMission?.id!==m.id || currentMission.status!==m.status) return;
+    if (["functions/invalid-argument","functions/failed-precondition","functions/permission-denied"].includes(err.code)) {
+      showWesternToast(cleanErrorMessage(err),{title:"ACTION REFUSÉE",tone:"error"});
+    }else{
+      unconfirmed={id:m.id,status:m.status};
+      showWesternToast("Vérifiez le résultat avant de réessayer.",{title:"RÉSULTAT NON CONFIRMÉ",journal:false});
+    }
+  }finally{resolving=false;loader(false);updateActions()}
+}
+
 
 function journalStorageKey() {
   return `wantedJournal:${auth.currentUser?.uid || "anonymous"}`;
@@ -79,6 +248,10 @@ function resetVersionStorageKey(sessionId) {
   return `wantedResetVersion:${sessionId || "unknown"}:${auth.currentUser?.uid || "anonymous"}`;
 }
 function clearLocalRoundState({ hidePlayer = false } = {}) {
+  conceal();
+  verdictPending=unconfirmed=null;
+  screenPositions.clear();
+  $("actionDock").classList.add("hidden");
   localJournalEntries = [];
   publicJournalEntries = [];
   currentMission = null;
@@ -115,6 +288,7 @@ function clearLocalRoundState({ hidePlayer = false } = {}) {
     setHunterHallAvailability(false);
     currentPlayer = null;
     $("playerView")?.classList.add("hidden");
+    showMainScreen("missions");
   }
 }
 function journalMillis(value) {
@@ -145,6 +319,15 @@ function renderJournal() {
     .filter(e => { const key=e.id || `${e.type}:${e.atMs}:${e.title}:${e.text}`; if(seen.has(key)) return false; seen.add(key); return true; })
     .sort((a,b)=>Number(b.atMs||0)-Number(a.atMs||0))
     .slice(0, 10);
+  const last = Number(entries[0]?.atMs || 0);
+  const seenKey=journalStorageKey()+":read";
+  let read=0;
+  try {
+    if($("journalPanel").open) localStorage.setItem(seenKey,String(last));
+    read=Number(localStorage.getItem(seenKey)||0);
+  }catch{}
+  const count=entries.filter(e=>e.atMs>read).length;
+  $("journalCount").textContent=count && !$("journalPanel").open ? "+"+count : "";
   list.innerHTML = "";
   if (!entries.length) { const li=document.createElement("li"); li.className="journal-empty"; li.textContent="Rien à signaler pour le moment."; list.appendChild(li); return; }
   const fmt = new Intl.DateTimeFormat("fr-BE", { hour:"2-digit", minute:"2-digit" });
@@ -158,6 +341,7 @@ function renderJournal() {
   });
 }
 
+$("journalPanel").addEventListener("toggle",renderJournal);
 function cleanErrorMessage(err, fallback = "Quelque chose a mal tourné.") {
   const raw = String(err?.message || fallback).replace(/^FirebaseError:\s*/i, "").trim();
   return raw || fallback;
@@ -166,6 +350,7 @@ function showWesternToast(message, { title = "NOUVELLE DE HOT SPRING", tone = "n
   const toast = $("westernToast");
   if (!toast) return;
   if (toastTimer) clearTimeout(toastTimer);
+  $("retryScan").classList.add("hidden");
   $("westernToastTitle").textContent = title;
   $("westernToastText").textContent = message;
   toast.classList.remove("hidden", "success", "error", "neutral");
@@ -202,36 +387,6 @@ function westernConfirm({ title = "CONFIRMER", text = "", confirmLabel = "CONFIR
 function duelResultStorageKey() {
   return `wantedDuelResultSeen:${auth.currentUser?.uid || "anonymous"}`;
 }
-function hideDuelResult() {
-  if (duelResultTimer) clearTimeout(duelResultTimer);
-  $("duelResultModal")?.classList.add("hidden");
-}
-function showDuelResultFromNotice(notice) {
-  const resultTypes = new Set(["SALOON_DUEL_WIN","SALOON_DUEL_LOSS","BANDIT_DUEL_WIN","BANDIT_DUEL_LOSS","CAPTURE_WIN","CAPTURE_LOSS","CAPTURE_FAIL","ESCAPE_WIN"]);
-  if (!notice || !resultTypes.has(notice.type)) return;
-  const atMs = journalMillis(notice.at);
-  const key = `${notice.type}:${atMs}:${notice.text || ""}`;
-  try {
-    if (localStorage.getItem(duelResultStorageKey()) === key) return;
-    localStorage.setItem(duelResultStorageKey(), key);
-  } catch {}
-  const modal = $("duelResultModal"), card = $("duelResultCard");
-  if (!modal || !card) return;
-  if (duelResultTimer) clearTimeout(duelResultTimer);
-  $("duelResultTitle").textContent = notice.title || "RÉSULTAT DU DUEL";
-  $("duelResultText").textContent = notice.text || "Le duel est terminé.";
-  const amount = String(notice.resultAmountText || "").trim();
-  $("duelResultAmount").textContent = amount;
-  $("duelResultAmount").classList.toggle("hidden", !amount);
-  card.classList.remove("success","error","neutral");
-  card.classList.add(notice.resultTone || "neutral");
-  modal.classList.remove("hidden");
-  modal.classList.add("result-flash");
-  setTimeout(()=>modal.classList.remove("result-flash"),700);
-  if (navigator.vibrate) { try { navigator.vibrate(notice.resultTone === "error" ? [110,55,110] : [70,35,70]); } catch {} }
-  duelResultTimer = setTimeout(hideDuelResult, 6500);
-}
-
 function setGangAccent(color) {
   document.documentElement.style.setProperty("--gang-accent", color || "#8b3f2f");
 }
@@ -267,6 +422,8 @@ function renderPendingCapture() {
   const pending = pendingCapture();
   const visible = Boolean(pending && currentPlayer?.role === "hunter");
   $("pendingCaptureCard").classList.toggle("hidden", !visible);
+  $("captureForm").classList.toggle("hidden",visible);
+  updateActions();
   if (visible) {
     $("pendingCaptureText").textContent = `Cible attendue : ${pending.nickname}`;
   }
@@ -276,6 +433,9 @@ function renderPendingRecruit() {
   const pending = pendingRecruitment();
   const visible = Boolean(pending && currentMission?.status === "active" && pending.missionId === currentMission.id);
   $("pendingRecruitCard").classList.toggle("hidden", !visible);
+  if (currentMission) $("recruitForm").classList.toggle("hidden",visible || currentMission.status!=="active" ||
+    currentMission.participants?.length > Number(currentMission.requiredAccomplices||0));
+  updateActions();
   if (visible) {
     $("pendingRecruitText").textContent = `Complice attendu : ${pending.nickname}`;
   }
@@ -290,15 +450,14 @@ function tierText(bounty) {
   return "Niveau : légende de l'Ouest. Les plus gros coups vous sont ouverts.";
 }
 
-function renderNotice(player) {
+function renderNotice(player,confirmed) {
   const notice = player.lastNotice;
-  $("noticeCard").classList.toggle("hidden", !notice);
-  if (!notice) return;
-  $("noticeTitle").textContent = notice.title || "Nouvelle";
-  $("noticeText").textContent = notice.text || "";
+  if (!notice || !confirmed) return;
   const atMs = journalMillis(notice.at);
   appendLocalJournal({ title: notice.title || "Nouvelle", text: notice.text || "", type: notice.type || "NOTICE", atMs, id: `notice:${notice.type || ""}:${atMs}:${notice.text || ""}` });
-  showDuelResultFromNotice(notice);
+  if(isVerdict(notice)) verdictPending=notice;
+  if (notice.type==="MISSION_CANCELLED" && notice.at && Date.now()-atMs<10000)
+    showWesternToast(notice.text,{title:notice.title,journal:false});
 }
 
 
@@ -315,9 +474,11 @@ function subscribeGameplay() {
     if ($("ruleSabotageCooldown")) $("ruleSabotageCooldown").textContent = Number(gameplaySettings.sabotageCooldownMinutes || 0);
     if ($("ruleBanditDuelStake")) $("ruleBanditDuelStake").textContent = Number(gameplaySettings.banditDuelStake ?? 10);
     if ($("ruleBanditDuelWinScore")) $("ruleBanditDuelWinScore").textContent = Number(gameplaySettings.banditDuelWinScore || 2);
-    if ($("banditDuelScanBtn")) $("banditDuelScanBtn").disabled = gameplaySettings.banditDuelsEnabled === false;
+
     if ($("hallBanditTitle")) $("hallBanditTitle").textContent = `Most Wanted — Top ${Number(gameplaySettings.mostWantedCount || 15)}`;
     if (currentPlayer?.role === "bandit") $("tierHint").textContent = tierText(currentPlayer.bounty);
+    if(currentDuel) renderDuel(currentDuel);
+    updateActions();
   });
 }
 function subscribeAnnouncement() {
@@ -337,18 +498,21 @@ function subscribeJournal() {
   });
 }
 
-function renderPlayer(player) {
+function renderPlayer(player, confirmed) {
   currentPlayer = player;
   subscribeSessionGangs(player.sessionId);
   $("playerView").classList.remove("hidden");
   $("nickname").textContent = player.nickname || "Inconnu";
-  renderNotice(player);
+  renderNotice(player,confirmed);
+  const hunter=player.role==="hunter";
+  $("wallet").textContent=(hunter?"Gains ":"Prime ")+Number((hunter?player.hunterEarnings:player.bounty) || 0).toLocaleString("fr-BE")+" $";
+  $("saloon").classList.toggle("hidden",hunter);
   renderRulesForRole(player.role);
 
   $("participationPanel").classList.toggle("hidden", !player.activeParticipationMissionId);
   if (player.activeParticipationMissionId) {
     $("participationText").textContent =
-      player.lastNotice?.type === "MISSION_JOIN"
+      isWaiting(player) ? "Le coup a été saboté. Le porteur choisit un suspect." : player.lastNotice?.type === "MISSION_JOIN"
         ? player.lastNotice.text
         : "Vous êtes engagé comme complice dans un coup. Le porteur peut vous envoyer scanner un objet ou un lieu.";
   }
@@ -361,15 +525,15 @@ function renderPlayer(player) {
     $("banditPanel").classList.add("hidden");
     $("missionPanel").classList.add("hidden");
     $("hunterPanel").classList.remove("hidden");
-    $("hunterEarnings").textContent = `$${Number(player.hunterEarnings || 0)}`;
+    subscribeMission(null);
     subscribeMostWanted();
     renderPendingCapture();
   } else {
     $("roleBadge").textContent = "Hors-la-loi";
     $("hunterPanel").classList.add("hidden");
-    $("banditPanel").classList.remove("hidden");
+    $("banditPanel").classList.toggle("hidden",Boolean(player.activeMissionId || player.activeParticipationMissionId));
     const bountyNow = Number(player.bounty || 0);
-    $("bountyValue").textContent = `$${bountyNow}`;
+
     if (lastBountyValue !== null && bountyNow !== lastBountyValue) {
       const delta = bountyNow - lastBountyValue;
       const deltaEl = $("bountyDelta");
@@ -395,11 +559,13 @@ function renderPlayer(player) {
   }
 
   subscribeDuel(player.activeDuelId);
+  updateActions();
+  flushVerdict();
 }
 
 function subscribePlayer(uid) {
   if (unsubPlayer) unsubPlayer();
-  unsubPlayer = onSnapshot(doc(db, "players", uid), async snap => {
+  unsubPlayer = onSnapshot(doc(db, "players", uid), { includeMetadataChanges:true }, async snap => {
     const characterToken = pendingCardToken;
     if (characterToken) {
       pendingCardToken = null;
@@ -422,7 +588,7 @@ function subscribePlayer(uid) {
       return;
     }
 
-    renderPlayer(snap.data());
+    renderPlayer(snap.data(),!snap.metadata.fromCache);
     setStatus("Carte reconnue.");
     $("statusCard").classList.add("hidden");
     loader(false);
@@ -430,14 +596,14 @@ function subscribePlayer(uid) {
     // Si un joueur déjà connecté scanne une carte personnage pendant un recrutement,
     // le QR ?p=... sert à confirmer physiquement le complice au lieu de changer d'identité.
     const pendingRecruit = pendingRecruitment();
-    if (characterToken && pendingRecruit) {
+    if (characterToken && pendingRecruit && pendingRecruit.missionId===currentPlayer.activeMissionId) {
       await finishRecruitmentWithCard(characterToken);
       history.replaceState({}, "", location.pathname);
       return;
     }
 
     const pendingHunt = pendingCapture();
-    if (characterToken && pendingHunt) {
+    if (characterToken && pendingHunt && currentPlayer.role==="hunter") {
       await finishCaptureWithCard(characterToken);
       history.replaceState({}, "", location.pathname);
       return;
@@ -471,6 +637,16 @@ async function claimFromCard(token) {
 
 function subscribeMission(missionId) {
   if (missionId && subscribedMissionId === missionId && unsubMission) return;
+  if (subscribedMissionId!==missionId) {
+    $("recruitNickname").value="";
+    $("recruitError").textContent="";
+    $("recruitNickname").removeAttribute("aria-invalid");
+    unconfirmed=null;
+    currentMission=null;
+    $("missionPanel").classList.add("hidden");
+    screenPositions.delete("missions");
+    if (activeScreen==="missions") window.scrollTo(0,0);
+  }
   subscribedMissionId = missionId;
   if (unsubMission) {
     unsubMission();
@@ -480,21 +656,18 @@ function subscribeMission(missionId) {
   if (!missionId) {
     currentMission = null;
     $("missionPanel").classList.add("hidden");
-    $("requestMissionBtn").disabled = Boolean(currentPlayer?.activeParticipationMissionId);
-    $("requestMissionBtn").textContent = currentPlayer?.activeParticipationMissionId
-      ? "Vous êtes déjà complice"
-      : "Nouvelle mission";
     savePendingRecruitment(null);
     return;
   }
 
-  $("requestMissionBtn").disabled = true;
-  $("requestMissionBtn").textContent = "Mission en cours";
-
   unsubMission = onSnapshot(doc(db, "missions", missionId), snap => {
-    if (!snap.exists()) return;
-    currentMission = { id: snap.id, ...snap.data() };
+    if (!snap.exists()) { setDock("Cette mission n’est plus disponible."); return; }
+    currentMission = { ...snap.data(), id: snap.id };
+    if (unconfirmed && unconfirmed.status!==currentMission.status) unconfirmed=null;
+    if (currentMission.status!=="active") savePendingRecruitment(null);
     renderMission(currentMission);
+  }, () => {
+    setDock("Mission inaccessible. Vérifiez la connexion puis rechargez la page.");
   });
 }
 
@@ -559,9 +732,8 @@ function renderMission(m) {
 
   const needed = Number(m.requiredAccomplices || 0);
   const recruited = Math.max(0, (m.participants?.length || 1) - 1);
-  $("missionAccompliceHelp").textContent =
-    `Recrutez ${needed} complice(s). Ils peuvent appartenir à n'importe quelle bande... ou être autre chose.`;
-
+  $("missionAccompliceHelp").textContent = needed===recruited ? "Votre équipe est complète." :
+    "Complices recrutés · "+recruited+" / "+needed+". Toutes les bandes sont admises.";
   const participantList = $("participantList");
   participantList.innerHTML = "";
   (m.participants || []).forEach((p, index) => {
@@ -576,6 +748,7 @@ function renderMission(m) {
     m.status !== "active" || recruited >= needed
   );
 
+  if (recruited>=needed) savePendingRecruitment(null);
   renderPendingRecruit();
 
   const places = $("missionPlaces");
@@ -623,7 +796,8 @@ function renderMission(m) {
 
   const active = m.status === "active";
   $("abandonMissionBtn").classList.toggle("hidden", !active);
-  $("missionScanBtn").classList.toggle("hidden", !active);
+  $("missionScanBtn").classList.toggle("hidden", !active || missionReady(m) ||
+    [...(m.items||[]), ...(m.places||[])].every(x=>x.scanned));
   $("resolveMissionBtn").classList.toggle("hidden", !active || !missionReady(m));
 
   const sabotagePending = m.status === "sabotaged_pending_accusation";
@@ -642,6 +816,7 @@ function renderMission(m) {
         suspects.appendChild(btn);
       });
   }
+  updateActions();
 }
 
 
@@ -740,16 +915,16 @@ function startDuelCountdown(d) {
 }
 
 async function markDuelReady() {
-  if (sessionStatus !== "open" || !currentDuel?.id || !duelNeedsReady(currentDuel) || duelReadyPending) return;
+  if (sessionStatus !== "open" || !currentDuel?.id || !duelAllowed(currentDuel) || !duelNeedsReady(currentDuel) || duelReadyPending) return;
   const duelId = currentDuel.id;
   duelReadyPending = true;
   showWaitingDuelIntro(currentDuel);
   try {
     const result = await readyDuel({ duelId });
-    if (sessionStatus !== "open" || currentDuel?.id !== duelId) return;
+    if (sessionStatus !== "open" || currentDuel?.id !== duelId || !duelAllowed(currentDuel)) return;
     $("duelReadyStatus").textContent = result.data?.message || "Vous êtes prêt. Attendez votre adversaire.";
   } catch (err) {
-    if (sessionStatus !== "open" || currentDuel?.id !== duelId) return;
+    if (sessionStatus !== "open" || currentDuel?.id !== duelId || !duelAllowed(currentDuel)) return;
     duelReadyPending = false;
     showWesternToast(cleanErrorMessage(err, "Impossible de confirmer que vous êtes prêt."), { title:"DUEL INTERROMPU", tone:"error" });
     if (duelNeedsReady(currentDuel)) showWaitingDuelIntro(currentDuel);
@@ -809,6 +984,10 @@ function duelNeedsReady(d) {
 }
 
 function enterDuelFocus() {
+  conceal();
+  hideDuelResult();
+  if (scannerMode) closeScanner();
+  $("westernConfirmCancel").click();
   document.body.classList.add("duel-focus");
   const panel = $("duelPanel");
   if (panel) {
@@ -822,7 +1001,8 @@ function exitDuelFocus() {
 }
 
 function renderDuel(d) {
-  if (sessionStatus !== "open") {
+  updateActions();
+  if (sessionStatus !== "open" || !duelAllowed(d)) {
     hideDuelView();
     return;
   }
@@ -898,7 +1078,7 @@ function renderDuel(d) {
 }
 
 async function playDuelMove(move) {
-  if (sessionStatus !== "open" || !currentDuel || currentDuel.status !== "active" || pendingMoveRound === Number(currentDuel.round ?? 1)) return;
+  if (sessionStatus !== "open" || !currentDuel || !duelAllowed(currentDuel) || currentDuel.status !== "active" || pendingMoveRound === Number(currentDuel.round ?? 1)) return;
   const duelId = currentDuel.id;
   const round = Number(currentDuel.round ?? 1);
 
@@ -946,6 +1126,7 @@ async function finishCaptureWithCard(cardToken) {
     const msg = cleanErrorMessage(err, "Cette carte ne correspond pas à votre cible.");
     const wrongTarget = /bon bandit|ce n.est pas/i.test(msg);
     showWesternToast(msg, { title: wrongTarget ? "FAUSSE PISTE !" : "CHASSE INTERROMPUE", tone: "error", duration: 4300 });
+    retryScan("capture");
   } finally {
     loader(false);
   }
@@ -1026,12 +1207,16 @@ function subscribeSessionGangs(sessionId) {
   setHunterHallAvailability(false);
   subscribedSessionId = sessionId;
   sessionStatus = null;
+  closedConfirmed=false;
   unsubSession = onSnapshot(doc(db,"sessions",sessionId), { includeMetadataChanges: true }, snap => {
     const sessionData = snap.exists() ? snap.data() : null;
     const previousStatus = sessionStatus;
     sessionStatus = sessionData?.status ?? null;
     activeGangIds = sessionData?.activeGangIds || null;
-    setHunterHallAvailability(sessionData?.status === "ended" && !snap.metadata.fromCache);
+    const ended=sessionStatus==="ended" && !snap.metadata.fromCache;
+    setHunterHallAvailability(ended);
+    if(ended && !closedConfirmed) showMainScreen("wanted");
+    closedConfirmed=ended;
 
     // Un reset de partie doit aussi vider les traces gardées sur le téléphone.
     const resetVersion = Number(sessionData?.resetVersion || 0);
@@ -1055,6 +1240,8 @@ function subscribeSessionGangs(sessionId) {
         showWesternToast("Le duel reprendra à la réouverture de la partie.", {title: "PARTIE EN PAUSE", journal: false});
       }
     }
+    updateActions();
+    flushVerdict();
     renderGangBoardData();
   });
 }
@@ -1067,6 +1254,9 @@ function subscribeGangBoard() {
 }
 
 function showMainScreen(name) {
+  screenPositions.set(activeScreen,window.scrollY);
+  activeScreen=name;
+  conceal();
   const map = {
     missions: $("screenMissions"),
     wanted: $("screenWanted"),
@@ -1081,7 +1271,8 @@ function showMainScreen(name) {
     btn.classList.toggle("active", btn.dataset.nav === name);
   });
 
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  updateActions();
+  window.scrollTo(0,screenPositions.get(name) || 0);
 }
 
 function showHallPanel(name) {
@@ -1139,7 +1330,7 @@ async function handleScannedValue(decoded) {
       if(result.data?.duelId) subscribeDuel(result.data.duelId);
       showWesternToast(result.data.message||"Duel engagé.", { title: "DUEL ENGAGÉ !", tone: "neutral", duration:3000 });
     }
-    catch(err){ showWesternToast(cleanErrorMessage(err, "Impossible de lancer ce duel."), { title: "DUEL REFUSÉ", tone: "error" }); }
+    catch(err){ showWesternToast(cleanErrorMessage(err, "Impossible de lancer ce duel."), { title: "DUEL REFUSÉ", tone: "error" });retryScan("bandit-duel"); }
     finally{loader(false);} return;
   }
   if (mode === "claim") return claimFromCard(token);
@@ -1173,6 +1364,7 @@ async function processScan(token) {
     const msg = cleanErrorMessage(err, "Ce QR ne peut pas être utilisé.");
     const title = /trop tôt/i.test(msg) ? "PAS SI VITE, COWBOY" : /déjà/i.test(msg) ? "DÉJÀ FAIT" : "FAUSSE PISTE";
     showWesternToast(msg, { title, tone: "error", duration: 3800 });
+    retryScan("mission");
   } finally {
     loader(false);
   }
@@ -1194,6 +1386,7 @@ async function finishRecruitmentWithCard(cardToken) {
   } catch (err) {
     console.error(err);
     showWesternToast(cleanErrorMessage(err, "Cette carte ne correspond pas au complice attendu."), { title: "MAUVAISE CARTE", tone: "error" });
+    retryScan("recruit");
   } finally {
     loader(false);
     renderPendingRecruit();
@@ -1201,25 +1394,15 @@ async function finishRecruitmentWithCard(cardToken) {
 }
 
 async function accuse(nickname) {
-  if (!currentMission) return;
+  const mission=currentMission;
+  if (!mission) return;
   if (!await westernConfirm({
     title: "ACCUSER UN SABOTEUR ?",
     text: `Accuser ${nickname} ? Vous n'aurez qu'une seule accusation.`,
     confirmLabel: "ACCUSER"
   })) return;
 
-  loader(true, "Verdict...");
-  try {
-    const result = await accuseSaboteur({
-      missionId: currentMission.id,
-      nickname
-    });
-    showWesternToast(result.data.message || "Accusation résolue.", { title: "VERDICT", tone: "neutral" });
-  } catch (err) {
-    showWesternToast(cleanErrorMessage(err, "Impossible de résoudre l'accusation."), { title: "VERDICT IMPOSSIBLE", tone: "error" });
-  } finally {
-    loader(false);
-  }
+  await submitVerdict(mission,nickname);
 }
 
 $("requestMissionBtn").addEventListener("click", async () => {
@@ -1235,19 +1418,18 @@ $("requestMissionBtn").addEventListener("click", async () => {
 
 $("recruitForm").addEventListener("submit", async event => {
   event.preventDefault();
-  if (!currentMission) return;
+  const missionId=currentMission?.id;
+  if (!missionId) return;
 
-  const nickname = $("recruitNickname").value.trim();
+  const nickname = validateName("recruit");
   if (!nickname) return;
 
   loader(true, "Recherche du complice...");
   try {
-    const result = await prepareRecruitment({
-      missionId: currentMission.id,
-      nickname
-    });
+    const result = await prepareRecruitment({missionId, nickname});
+    if (currentMission?.id!==missionId || currentMission.status!=="active") return;
     savePendingRecruitment({
-      missionId: currentMission.id,
+      missionId,
       nickname: result.data.nickname
     });
     $("recruitNickname").value = "";
@@ -1262,29 +1444,23 @@ $("recruitForm").addEventListener("submit", async event => {
 
 $("cancelRecruitBtn").addEventListener("click", () => {
   savePendingRecruitment(null);
-  renderPendingRecruit();
+  if(currentMission) renderMission(currentMission);
 });
 
 
 $("resolveMissionBtn").addEventListener("click", async () => {
+  const mission=currentMission;
   if (!await westernConfirm({
     title: "TENTER LE COUP ?",
     text: "Votre équipe est prête. Une fois lancé, le coup sera résolu.",
     confirmLabel: "TENTER LE COUP"
   })) return;
 
-  loader(true, "Le coup se joue...");
-  try {
-    const result = await resolveMission();
-    showWesternToast(result.data.message || "Coup résolu.", { title: "LE COUP EST JOUÉ", tone: "success", duration: 4300 });
-  } catch (err) {
-    showWesternToast(cleanErrorMessage(err, "Impossible de résoudre le coup."), { title: "LE COUP ÉCHOUE", tone: "error" });
-  } finally {
-    loader(false);
-  }
+  await submitVerdict(mission);
 });
 
 $("abandonMissionBtn").addEventListener("click", async () => {
+  const missionId=currentMission?.id;
   if (currentMission?.status !== "active") return;
   if (!await westernConfirm({
     title: "ABANDONNER LE COUP ?",
@@ -1292,6 +1468,7 @@ $("abandonMissionBtn").addEventListener("click", async () => {
     confirmLabel: "ABANDONNER"
   })) return;
 
+  if (currentMission?.id!==missionId || currentMission.status!=="active" || sessionStatus!=="open") return;
   loader(true, "Annulation du coup...");
   try {
     await abandonMission();
@@ -1314,7 +1491,7 @@ $("abandonMissionBtn").addEventListener("click", async () => {
 
 $("captureForm").addEventListener("submit", async event => {
   event.preventDefault();
-  const nickname = $("captureNickname").value.trim();
+  const nickname = validateName("capture");
   if (!nickname) return;
 
   loader(true, "Recherche de la cible...");
@@ -1346,7 +1523,6 @@ $("duelInlineReadyBtn")?.addEventListener("click", markDuelReady);
 
 
 $("westernToastClose").addEventListener("click", hideWesternToast);
-$("duelResultClose").addEventListener("click", hideDuelResult);
 $("missionScanBtn").addEventListener("click",()=>openScanner("mission","Scanner un objet ou un lieu"));
 $("participationScanBtn").addEventListener("click",()=>openScanner("mission","Scanner pour le coup"));
 $("scanRecruitBtn").addEventListener("click",()=>openScanner("recruit","Scanner la carte du complice"));

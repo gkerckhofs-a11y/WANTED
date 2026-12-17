@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#2b2118">
   <title>WANTED! — Hot Spring</title>
-  <link rel="stylesheet" href="/styles.css?v=0843">
+  <link rel="stylesheet" href="/styles.css?v=0860">
 </head>
 <body>
   <div id="loader" class="loader active" aria-live="polite">
@@ -25,22 +25,18 @@
       <button id="claimScanBtn" type="button" class="secondary hidden">Scanner ma carte</button>
     </section>
 
-    <section id="noticeCard" class="paper-card notice-card hidden">
-      <div class="eyebrow">NOUVELLE</div>
-      <h2 id="noticeTitle">—</h2>
-      <p id="noticeText"></p>
-    </section>
-
     <section id="globalAnnouncement" class="paper-card global-announcement hidden"><div class="eyebrow">GAZETTE DE HOT SPRING</div><h2 id="globalAnnouncementTitle">Annonce</h2><p id="globalAnnouncementText"></p></section>
 
     <section id="playerView" class="hidden">
       <!-- ===================== MISSIONS ===================== -->
       <section id="screenMissions" class="app-screen active-screen" data-screen="missions">
         <article class="paper-card identity-card">
-          <div class="eyebrow">VOTRE IDENTITÉ</div>
+          <div class="player-name"><span class="eyebrow">Votre personnage</span><strong><span id="wallet"></span><span id="bountyDelta" class="bounty-delta hidden"></span></strong></div>
           <h2 id="nickname">—</h2>
-          <div id="roleBadge" class="badge">—</div>
-          <div id="gangBadge" class="gang-badge hidden">—</div>
+          <details id="privateCard">
+            <summary>Mon identité et mes signes</summary>
+            <div id="roleBadge" class="badge">—</div>
+            <div id="gangBadge" class="gang-badge hidden">—</div>
 
           <div id="recognitionBlock" class="recognition hidden">
             <div class="label">SIGNAUX DE VOTRE BANDE</div>
@@ -48,37 +44,20 @@
             <p><strong>Confirmation :</strong> <span id="phraseAnswer"></span></p>
             <p><strong>Geste :</strong> <span id="recognitionGesture"></span></p>
           </div>
-        </article>
-
-        <article id="journalPanel" class="paper-card journal-card">
-          <div class="section-title journal-head">
-            <div><div class="eyebrow">GAZETTE & ACTIVITÉ</div><h2>Journal de Hot Spring</h2></div>
-          </div>
-          <ol id="journalList" class="journal-list"><li class="journal-empty">Rien à signaler pour le moment.</li></ol>
+          </details>
         </article>
 
         <article id="banditPanel" class="paper-card hidden">
-          <div class="bounty-hero">
-            <div class="eyebrow">PRIME SUR VOTRE TÊTE</div>
-            <div class="bounty-line"><strong id="bountyValue">$0</strong><span id="bountyDelta" class="bounty-delta hidden"></span></div>
-            <p>Votre butin est votre prime. Plus elle monte, plus votre légende grandit… et plus vous valez cher.</p>
-          </div>
-          <button id="requestMissionBtn" class="mission-request-btn" type="button">Nouvelle mission</button>
+          <div class="eyebrow">Bureau des contrats</div>
+          <h2>À vous de jouer</h2>
           <p id="tierHint" class="small-note"></p>
-          <section class="bandit-duel-box">
-            <div class="duel-mini-emblem" aria-hidden="true"><img src="/assets/ui/revolvers-croises.png" alt=""></div>
-            <div class="eyebrow">FACE-À-FACE</div>
-            <h3>Provoquer un duel</h3>
-            <p class="small-note">Scannez la carte d’un joueur. Le duel ne révèle jamais son rôle. Le vainqueur peut lui voler une petite somme.</p>
-            <button id="banditDuelScanBtn" type="button" class="secondary">SCANNER L’ADVERSAIRE</button>
-          </section>
         </article>
 
         <article id="participationPanel" class="paper-card hidden">
           <div class="eyebrow">COUP EN COURS</div>
           <h2>Vous êtes complice</h2>
           <p id="participationText"></p>
-          <p class="small-note">Votre rôle et votre bande restent secrets pour le porteur du coup. Il peut vous envoyer récupérer un objet ou reconnaître un lieu : votre scan compte pour toute l'équipe.</p>
+          <p class="small-note">Votre rôle et votre bande restent secrets. Les scans sont partagés avec toute l’équipe.</p>
           <button id="participationScanBtn" class="big-action scan-action" type="button">SCANNER POUR LE COUP</button>
         </article>
 
@@ -87,6 +66,11 @@
           <div id="missionHero" class="hero-image hidden"><img id="missionHeroImg" src="" alt="Illustration de mission"></div>
           <h2 id="missionTitle">Mission</h2>
           <div id="missionStateBadge" class="mission-state state-preparation">EN PRÉPARATION</div>
+          <div class="progress-track" aria-label="Progression mission">
+            <div id="missionProgress" class="progress-fill"></div>
+          </div>
+          <div id="missionProgressText" class="progress-text">0 %</div>
+
           <p id="missionIntro"></p>
 
           <div class="loot-grid">
@@ -110,6 +94,7 @@
           <form id="recruitForm" class="recruit-form">
             <label for="recruitNickname">Surnom du complice</label>
             <input id="recruitNickname" type="text" placeholder="Ex. Lucky" autocomplete="off">
+            <span id="recruitError" class="field-error" role="alert"></span>
             <button type="submit">Préparer le recrutement</button>
           </form>
 
@@ -123,11 +108,6 @@
 
           <h3>Rendez-vous</h3>
           <ol id="missionPlaces" class="check-list"></ol>
-
-          <div class="progress-track" aria-label="Progression mission">
-            <div id="missionProgress" class="progress-fill"></div>
-          </div>
-          <div id="missionProgressText" class="progress-text">0 %</div>
 
           <button id="resolveMissionBtn" class="big-action hidden" type="button">TENTER LE COUP</button>
 
@@ -144,22 +124,6 @@
 </article>
 
         <article id="hunterPanel" class="paper-card hidden">
-          <div class="hunter-money">
-            <span class="label">Gains de chasse</span>
-            <strong id="hunterEarnings">$0</strong>
-          </div>
-
-          <div class="section-title">
-            <div>
-              <div class="eyebrow">CIBLES ACTUELLES</div>
-              <h2>Most Wanted</h2>
-            </div>
-          </div>
-
-          <ol id="wantedList" class="wanted-list">
-            <li>Aucune prime pour le moment.</li>
-          </ol>
-
           <section class="capture-box">
             <div class="eyebrow">CAPTURER UNE CIBLE</div>
             <p>Vous devez connaître son surnom exact avant de pouvoir tenter votre chance.</p>
@@ -167,6 +131,7 @@
             <form id="captureForm">
               <label for="captureNickname">Surnom de la cible</label>
               <input id="captureNickname" type="text" placeholder="Ex. Mad Dog" autocomplete="off">
+              <span id="captureError" class="field-error" role="alert"></span>
               <button type="submit">Préparer la capture</button>
             </form>
 
@@ -178,11 +143,33 @@
             </div>
 <p class="small-note"><strong>Tentatives autorisées contre la même cible : <span data-game-rule="maxCaptureAttemptsPerTarget">1</span>.</strong> Une tentative est consommée dès que le duel commence, victoire ou défaite.</p>
           </section>
+          <div class="section-title">
+            <div>
+              <div class="eyebrow">CIBLES ACTUELLES</div>
+              <h2>Most Wanted</h2>
+            </div>
+          </div>
+
+          <ol id="wantedList" class="wanted-list">
+            <li>Aucune prime pour le moment.</li>
+          </ol>
+
         </article>
 
+        <article id="saloon" class="paper-card hidden">
+          <section class="bandit-duel-box">
+            <div class="duel-mini-emblem" aria-hidden="true"><img src="/assets/ui/revolvers-croises.png" alt=""></div>
+            <div class="eyebrow">FACE-À-FACE</div>
+            <h3>Provoquer un duel</h3>
+            <p class="small-note">Scannez la carte d’un joueur. Le duel ne révèle jamais son rôle. Le vainqueur peut lui voler une petite somme.</p>
+            <button id="banditDuelScanBtn" type="button" class="secondary">SCANNER L’ADVERSAIRE</button>
+          </section>
+        </article>
 
-
-
+        <details id="journalPanel" class="paper-card journal-card">
+          <summary>Journal de Hot Spring <span id="journalCount"></span></summary>
+          <ol id="journalList" class="journal-list"></ol>
+        </details>
       </section>
 
       <!-- ===================== WANTED ===================== -->
@@ -293,6 +280,11 @@
           <p id="duelWaiting" class="small-note"></p>
         </article>
 
+      <aside id="actionDock" class="hidden" aria-label="Prochaine action">
+        <div id="actionHint" role="status"></div>
+        <button id="requestMissionBtn" type="button" class="hidden">Nouvelle mission</button>
+        <button id="nextAction" type="button" class="hidden"></button>
+      </aside>
       <nav class="bottom-nav" aria-label="Navigation principale">
         <button class="nav-btn active" data-nav="missions" type="button"><span class="nav-icon">★</span><span>MISSIONS</span></button>
         <button class="nav-btn" data-nav="wanted" type="button"><span class="nav-icon">$</span><span>WANTED</span></button>
@@ -306,6 +298,7 @@
     <div class="western-toast-copy">
       <div id="westernToastTitle" class="western-toast-title">NOUVELLE DE HOT SPRING</div>
       <div id="westernToastText" class="western-toast-text"></div>
+      <button id="retryScan" class="hidden" type="button">Rescanner</button>
     </div>
     <button id="westernToastClose" class="western-toast-close" type="button" aria-label="Fermer">×</button>
   </div>
@@ -334,16 +327,16 @@
     </div>
   </div>
 
-  <div id="duelResultModal" class="duel-result-modal hidden" role="dialog" aria-modal="true" aria-labelledby="duelResultTitle">
+  <dialog id="duelResultModal" class="duel-result-modal hidden" aria-modal="true" aria-labelledby="duelResultTitle">
     <div id="duelResultCard" class="duel-result-card">
-      <div class="eyebrow">LE PLOMB A PARLÉ</div>
-      <img class="duel-result-image" src="/assets/ui/revolvers-croises.png" alt="Deux revolvers croisés">
+      <div id="verdictLabel" class="eyebrow"></div>
+      <div id="verdictArt" aria-hidden="true"></div>
       <h2 id="duelResultTitle">Résultat du duel</h2>
       <div id="duelResultAmount" class="duel-result-amount hidden"></div>
       <p id="duelResultText"></p>
       <button id="duelResultClose" type="button">CONTINUER</button>
     </div>
-  </div>
+  </dialog>
 
   <div id="scannerModal" class="scanner-modal hidden" role="dialog" aria-modal="true">
     <div class="scanner-sheet">
@@ -354,6 +347,6 @@
     </div>
   </div>
   <script src="/vendor/html5-qrcode.min.js"></script>
-  <script type="module" src="/app.js?v=0847"></script>
+  <script type="module" src="/app.js?v=0860"></script>
 </body>
 </html>
