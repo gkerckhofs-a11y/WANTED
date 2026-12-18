@@ -69,6 +69,7 @@ async function infiltrate() {
   await recruit(m, 1);
   await recruit(m, 3);
   await scan(m, 3);
+  await call("infiltration","p1",{missionId:m.id,action:"sabotage"});
   assert.equal((await call("resolveMission", "p2")).status, "sabotaged");
   for (const uid of ["p1", "p3"]) assert.equal((await read("players/" + uid)).waitingForAccusation, m.id);
   return m;
@@ -115,7 +116,8 @@ for (const correct of [true, false]) {
       assert.equal(bandit.waitingForAccusation, null);
       assert.equal(bandit.lastNotice.resultAmount, correct ? 5 : 0);
     }
-    assert.ok(hunter.sabotageCooldownUntil.toMillis() > Date.now());
+    assert.equal(hunter.sabotageCooldownUntil,null);
+    await recruit(await start("theft"),1);
   });
 }
 test("Fin de partie entre l’ouverture du scanner et la lecture de la carte", async () => {
@@ -171,3 +173,84 @@ test("Deux demandes de mission simultanées reprennent le même coup", async () 
   assert.equal(both.filter(x => x.alreadyActive).length, 1);
   assert.equal((await db.collection("missions").get()).size, 1);
 });
+
+test("Infiltration discrète, rémunération, retrait et réengagement",async()=>{
+  const hunter=await read("players/p1");
+  assert.ok(catalog.gangs.some(g=>g.phraseQ===hunter.phraseQ));
+  for(const key of ["phraseA","gesture","gangName","gangId"]) assert.equal(hunter[key],null);
+  assert.equal((await call("claimCharacter","p1",{token:card(1)})).player.phraseQ,hunter.phraseQ);
+  await assert.rejects(call("requestMission","p1"),{code:"failed-precondition"});
+  const m=await start("theft",{accomplicesMin:1,accomplicesMax:1});
+  const data={missionId:m.id};
+  const {code}=await call("fieldAction","p1",{action:"share"});
+  await call("confirmRecruitment","p2",{...data,cardToken:"CODE:"+code});
+  await assert.rejects(call("infiltration","p3",{...data,action:"sabotage"}));
+  await call("infiltration","p1",{...data,action:"sabotage"});
+  assert.ok(!(await read("missions/"+m.id)).participants.some(p=>p.role||p.sabotageMission));
+  await scan(m,1);
+  await call("infiltration","p1",{...data,action:"leave"});
+  assert.equal((await read("missions/"+m.id)).participants.length,1);
+  await recruit(m,1);
+  await call("infiltration","p1",{...data,action:"help"});
+  assert.equal((await call("resolveMission","p2")).status,"success");
+  assert.equal((await read("players/p1")).hunterEarnings,m.sharePerPerson);
+  assert.equal((await read("players/p1")).activeParticipationMissionId,null);
+});
+test("Cinq duels engagés maximum, même perdus. Révélation uniquement après validation",async()=>{
+  const m=await start("theft",{accomplicesMin:1,accomplicesMax:1});
+  await recruit(m,1);
+  await scan(m,1);
+  const challenge=n=>call("confirmCapture","p1",{nickname:nick(n),cardToken:card(n)});
+  await assert.rejects(challenge(2),{code:"failed-precondition"});
+  assert.equal((await read("players/p1")).activeParticipationMissionId,m.id);
+  for(let n=2;n<=7;n++) await db.doc("players/p"+n).update({bounty:15});
+  for(let n=2;n<=6;n++){
+    const {duelId}=await challenge(n);
+    const target="p"+n;
+    for(const id of ["p1",target]) await call("readyDuel",id,{duelId});
+    for(const round of [1,2]){
+      await call("chooseDuelMove","p1",{duelId,round,move:"shoot"});
+      await call("chooseDuelMove",target,{duelId,round,move:"dodge"});
+    }
+  }
+  assert.equal((await read("players/p1")).huntCount,5);
+  await assert.rejects(challenge(7),{code:"resource-exhausted"});
+  const after=await read("missions/"+m.id);
+  assert.ok(after.departure.revealed && after.items[0].scanned);
+  assert.equal(after.participants.length,1);
+  await recruit(m,3);
+  assert.equal((await call("resolveMission","p2")).status,"success");
+});
+test("Transfert avec mission, duel et choix déjà enregistré, sans perdre la progression",async()=>{
+  const m=await start("theft",{accomplicesMin:1,accomplicesMax:1});
+  await recruit(m,3);
+  const {duelId}=await call("startBanditDuel","p2",{cardToken:card(4)});
+  for(const id of ["p2","p4"]) await call("readyDuel",id,{duelId});
+  await call("chooseDuelMove","p2",{duelId,round:1,move:"shoot"});
+  await assert.rejects(call("fieldAction","p3",{action:"transfer",uid:"p2"}),{code:"permission-denied"});
+  const {code}=await call("fieldAction",organizer,{action:"transfer",uid:"p2"});
+  await call("fieldAction","new",{action:"recover",code});
+  assert.equal(await read("players/p2"),undefined);
+  assert.equal((await read("missions/"+m.id)).ownerUid,"new");
+  assert.equal((await read("duels/"+duelId)).player1Uid,"new");
+  assert.equal((await read("duelChoices/"+duelId+"__new")).move,"shoot");
+  await assert.rejects(call("fieldAction","other",{action:"recover",code}));
+  await call("chooseDuelMove","p4",{duelId,round:1,move:"dodge"});
+  assert.equal((await read("duels/"+duelId)).round,2);
+});
+test("Codes, paramètres et historique des incidents",async()=>{
+  const org=patch=>call("orgaUpdateGameplay",organizer,{patch});
+  await assert.rejects(org({banditEscapeWinScore:0}));
+  await assert.rejects(org({maxCaptureAttemptsPerTarget:1.5}));
+  await assert.rejects(call("orgaUpdateContent",organizer,{kind:"place",id:catalog.places[0].id,patch:{qrToken:"QR_OBJ_CLE"}}));
+  const m=await start("theft");
+  const {shortCode}=load("./field");
+  const code=shortCode(physicalTokens.get(m.items[0].id));
+  assert.ok((await call("orgaPrintQr",organizer)).html.includes(code));
+  await call("scanGameToken","p2",{token:code});
+  assert.ok((await read("missions/"+m.id)).items[0].scanned);
+  await call("fieldAction","p2",{action:"incident",reason:"black",mode:"mission"});
+  const incidents=await db.collection("logs").where("type","==","INCIDENT").get();
+  assert.equal(incidents.docs[0].get("text"),"Image noire");
+});
+

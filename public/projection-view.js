@@ -185,12 +185,24 @@ export function createDisplay() {
     );
     const wanted = ranked(mostWanted.entries || [], "bounty");
     const law = final ? ranked(hunters.entries || [], "earnings") : [];
+    const champions=$("champions");
+    champions.hidden=!final;
+    champions.replaceChildren();
+    if(final) {
+      const teams=ranked((gangs.gangs||[]).filter(g=>!session.activeGangIds?.length || session.activeGangIds.includes(g.id)).map(g=>({nickname:g.name,score:Number(gangs.scores?.[g.id]||0)})),"score");
+      for(const [title,rows,key] of [["Bande en tête",teams,"score"],["Plus grosse prime",wanted,"bounty"],["Meilleur chasseur",law,"earnings"]]){
+        const first=rows.filter(x=>x.rank===1 && x[key]>0);
+        const box=element("section","award");
+        box.append(element("small","",title),element("strong","",first.length>2?first.length+" ex æquo":first.map(x=>x.nickname).join(" & ")||"—"),element("span","",first.length?money(first[0][key]):""));
+        champions.append(box);
+      }
+    }
     const board = JSON.stringify([phase, final, wanted, law]);
     if (board !== lastBoard) {
       const restart = lastBoard && JSON.parse(lastBoard)[0] !== phase;
       lastBoard = board;
       slides = [];
-      for (const rows of [wanted, law]) {
+      for (const rows of (final?[law,wanted]:[wanted])) {
         for (let i = 0; i < rows.length; i += 5)
           slides.push({
             rows: rows.slice(i, i + 5),
@@ -216,7 +228,7 @@ export function createDisplay() {
     if (phase === "resetting" || !phase)
       return news("Hot Spring", [phase ? "Une nouvelle partie se prépare…" : "En attente de la partie…"]);
     if (final)
-      return news("Édition spéciale", ["La partie est terminée. Découvrez les palmarès de Hot Spring !"]);
+      return news("Édition spéciale", ["La partie est terminée. Retrouvez votre bilan sur votre téléphone."]);
     if (announcement.active && announcement.text?.trim()) {
       const shortTitle = announcement.title?.length <= 18;
       return news(

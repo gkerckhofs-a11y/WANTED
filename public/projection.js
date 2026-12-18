@@ -6,7 +6,7 @@ import {
   onSnapshot,
 } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
 import { firebaseConfig } from "/firebase-config.js";
-import { createDisplay } from "./projection-view.js?v=0850";
+import { createDisplay } from "./projection-view.js?v=0900";
 
 // L’écran fonctionne sur une deuxième machine sans ouvrir le compte organisateur.
 const app = initializeApp(firebaseConfig, "projection");

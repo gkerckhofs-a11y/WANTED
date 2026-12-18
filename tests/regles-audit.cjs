@@ -100,7 +100,7 @@ test("Les cartes à imprimer et le catalogue des QR sont réservés à l’organ
   await assert.rejects(game.orgaPrintQr.run({ auth: {uid: "bandit", token:{}}, data:{} }), { code: "permission-denied" });
   const orga = { uid: profiles.orga.sub, token: profiles.orga };
   const { html } = await game.orgaPrintQr.run({ auth: orga, data: {} });
-  assert.equal((html.match(/<div class="card">/g) || []).length, 20);
+  assert.equal((html.match(/<article>/g) || []).length, 20);
   assert.ok(!html.includes("QR_PERS_"));
   assert.ok(html.includes('onclick="print()"'));
   for (const collection of ["items","places"]) {
@@ -141,6 +141,18 @@ test("PDF joueurs : capacité enregistrée, accès organisateur et session coura
   const {selectCards} = require("../functions/player-cards");
   const cards = ["A","B","C"].map(id=>({id,active:true,nickname:id,qrToken:id}));
   assert.deepEqual(selectCards(2,cards,[{characterId:"C",nickname:"C Kid"}]),
-    [{nickname:"C Kid",token:"C"},{nickname:"A",token:"A"}]);
+    [{nickname:"A",token:"A"},{nickname:"C Kid",token:"C"}]);
   assert.throws(()=>selectCards(4,cards,[]),{code:"failed-precondition"});
 });
+
+test("Le complice recruté lit la fiche partagée et perd l’accès dès son départ", async()=>{
+ await db.doc("sessions/SESSION_001").update({status:"open"});
+ const ref=db.doc("missions/"+missionId);
+ await ref.update({requiredAccomplices:1});
+ await read("hunter","/missions/"+missionId,undefined,403);
+ await game.confirmRecruitment.run({auth:{uid:"bandit"},data:{missionId,cardToken:"QR_PERS_001"}});
+ await read("hunter","/missions/"+missionId);
+ await game.infiltration.run({auth:{uid:"hunter"},data:{action:"leave",missionId}});
+ await read("hunter","/missions/"+missionId,undefined,403);
+});
+

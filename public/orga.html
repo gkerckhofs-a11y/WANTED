@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#1d1712" />
     <title>WANTED! — Organisateur</title>
-    <link rel="stylesheet" href="/orga.css?v=0850" />
+    <link rel="stylesheet" href="/orga.css?v=0900" />
   </head>
   <body>
     <div id="orgaLoader" class="orga-loader hidden">★ <span>Chargement...</span></div>
@@ -124,7 +124,7 @@
         <section id="tab-players" class="tab-panel hidden">
           <article class="orga-card">
             <div class="card-head">
-              <h2>Joueurs</h2>
+              <h2>Joueurs</h2><button class="secondary" id="activation">Activer une carte sans caméra</button>
               <div class="filters">
                 <input
                   id="playerSearch"
@@ -209,7 +209,7 @@
             </article>
             <article class="orga-card prep-rules">
               <h2>Règles du jeu</h2>
-              <form id="gameplayForm"></form>
+              <p>Chaque chasseur peut engager cinq duels de capture, y compris pendant une infiltration. Le sabotage est volontaire et sans délai. La protection des bandits reste indépendante.</p><form id="gameplayForm"></form>
               <button type="button" class="secondary" id="saveGameplayBtn">Enregistrer les règles</button>
             </article>
             <article class="orga-card prep-actions">
@@ -272,7 +272,8 @@
           <article class="orga-card">
             <div class="card-head">
               <h2>Historique</h2>
-              <span class="muted">100 dernières actions</span>
+              <label><input id="failOnly" type="checkbox"> Incidents et doublons <span id="failCount"></span></label>
+              <button id="exportLog" class="secondary">Exporter la partie</button>
             </div>
             <div id="historyList" class="history-list"></div>
           </article>
@@ -311,10 +312,10 @@
       <div class="button-row">
         <button id="clearProtection" class="secondary">Lever la protection</button
         ><button id="cancelPlayerMission" class="secondary">Annuler la mission</button
-        ><button id="resetPlayer" class="danger">Réinitialiser le joueur</button>
+        ><button id="transferPlayer" class="secondary">Transférer sur un autre téléphone</button><button id="resetPlayer" class="danger">Réinitialiser le joueur</button>
       </div>
       <div id="playerError" role="alert"></div>
     </dialog>
-    <script type="module" src="/orga.js?v=0850"></script>
+    <script type="module" src="/orga.js?v=0900"></script>
   </body>
 </html>

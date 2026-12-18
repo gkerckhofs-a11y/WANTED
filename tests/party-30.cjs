@@ -30,7 +30,7 @@ test('Partie HTTP de 30 joueurs : cycle complet et intégrité des scores', {tim
   assert.ok((await fetch('http://'+process.env.FIRESTORE_EMULATOR_HOST+'/emulator/v1/projects/demo-wanted/databases/(default)/documents',{method:'DELETE'})).ok);
   await seedAll();
   const app=load('express')();app.use(load('express').json());
-  const names=['claimCharacter','requestMission','prepareRecruitment','confirmRecruitment','scanGameToken','resolveMission','accuseSaboteur','prepareCapture','confirmCapture','readyDuel','chooseDuelMove','startBanditDuel','abandonMission','refreshPublicBoards','orgaUpdateSession','orgaPrintQr','orgaResetSession','orgaCancelMission','orgaSendAnnouncement'];
+  const names=['infiltration','fieldAction','claimCharacter','requestMission','prepareRecruitment','confirmRecruitment','scanGameToken','resolveMission','accuseSaboteur','prepareCapture','confirmCapture','readyDuel','chooseDuelMove','startBanditDuel','abandonMission','refreshPublicBoards','orgaUpdateSession','orgaPrintQr','orgaResetSession','orgaCancelMission','orgaSendAnnouncement'];
   for(const name of names)app.post('/'+name,game[name]);
   server=app.listen(0,'127.0.0.1');await once(server,'listening');
   const base='http://127.0.0.1:'+server.address().port+'/';
@@ -77,20 +77,21 @@ test('Partie HTTP de 30 joueurs : cycle complet et intégrité des scores', {tim
   console.log('30 inscriptions simultanées et 30 reconnexions validées.');
   let created=0;
   const identity=p=>({nickname:p.nickname,cardToken:p.cardToken});
-  async function mission(owner,pool,infiltrator=null,correct=true){
+  async function mission(owner,pool,infiltrator=null,correct=true,help=false){
    const {missionId}=await invoke('requestMission',owner);
    const m=await read('missions/'+missionId);
    const partners=infiltrator?[infiltrator,...pool.filter(p=>p.uid!==owner.uid).slice(0,m.requiredAccomplices-1)]:pool.filter(p=>p.uid!==owner.uid).slice(0,m.requiredAccomplices);
    assert.equal(partners.length,m.requiredAccomplices);
    await rejects(invoke('resolveMission',owner),'FAILED_PRECONDITION');
-   for(const p of partners){const data={missionId,...identity(p)};await invoke('prepareRecruitment',owner,data);await invoke('confirmRecruitment',owner,data);}
+   for(const p of partners){const data={missionId,cardToken:p.cardToken};await invoke('confirmRecruitment',owner,data);}
+   if(infiltrator) await invoke('infiltration',infiltrator,{missionId,action:help?'help':'sabotage'});
    const scanners=[owner,...partners.filter(p=>p.role==='bandit')];
    for(const [i,obj]of [...m.items,...m.places].entries()){
     const result=await invoke('scanGameToken',scanners[i%scanners.length],{token:physical.get(obj.id)});assert.equal(result.alreadyValidated,false);stats.scans++;
    }
    assert.equal((await invoke('scanGameToken',owner,{token:physical.get(m.items[0].id)})).alreadyValidated,true);
    const result=await invoke('resolveMission',owner);
-   if(!infiltrator){assert.equal(result.status,'success');created+=result.shareEach*(partners.length+1);stats.missions++;}
+   if(!infiltrator || help){assert.equal(result.status,'success');created+=result.shareEach*(partners.length+1);stats.missions++;}
    else {
     assert.equal(result.status,'sabotaged');
     const accused=correct?infiltrator:partners.find(p=>p.role==='bandit');
@@ -110,12 +111,21 @@ test('Partie HTTP de 30 joueurs : cycle complet et intégrité des scores', {tim
   }
   for(let i=0;i<12;i++){
    const hunter=hunters[i%6],bandit=bandits[i];
+   const mid=i===0?(await invoke('requestMission',bandit)).missionId:null;
+   if(mid) await invoke('confirmRecruitment',bandit,{missionId:mid,cardToken:hunter.cardToken});
    await invoke('prepareCapture',hunter,identity(bandit));
    const {duelId}=await invoke('confirmCapture',hunter,identity(bandit));
+   if(mid){
+    const during=await read('missions/'+mid);
+    assert.equal(during.departure.revealed,true);assert.equal(during.participants.length,1);
+    assert.equal((await read('players/'+hunter.uid)).huntCount,1);
+    stats.captureDuringMission=true;
+   }
    await invoke('readyDuel',hunter,{duelId});await invoke('readyDuel',bandit,{duelId});
    if(i<6){await playDuel(hunter,bandit,duelId,'shoot','feint',1);stats.captures++;}
    else{await playDuel(hunter,bandit,duelId,'shoot','dodge',1);await playDuel(hunter,bandit,duelId,'shoot','dodge',2);created+=15;stats.escapes++;}
    assert.equal((await read('duels/'+duelId)).status,'resolved');
+   if(mid) await invoke('abandonMission',bandit,{missionId:mid});
   }
   for(let i=12;i<24;i+=2){
    const a=bandits[i],b=bandits[i+1];const {duelId}=await invoke('startBanditDuel',a,{cardToken:b.cardToken});
@@ -128,6 +138,10 @@ test('Partie HTTP de 30 joueurs : cycle complet et intégrité des scores', {tim
   // Les six chasseurs infiltrent un coup, trois sont démasqués.
   // Fixer à deux complices les modèles garantit un innocent pour chaque accusation.
   const batch=db.batch();for(const t of catalog.templates)batch.update(db.doc('missionTemplates/'+t.id),{accomplicesMin:2,accomplicesMax:2});await batch.commit();
+  const beforeHelp=await read('players/'+hunters[0].uid);
+  await mission(bandits[0],bandits,hunters[0],true,true);
+  assert.ok((await read('players/'+hunters[0].uid)).hunterEarnings>beforeHelp.hunterEarnings);
+  stats.paidInfiltration=true;
   for(let i=0;i<6;i++)await mission(bandits[i],bandits,hunters[i],i%2===0);
   const pending=await invoke('requestMission',bandits[0]);
   await invoke('orgaUpdateSession',orga,{patch:{status:'pause'}});

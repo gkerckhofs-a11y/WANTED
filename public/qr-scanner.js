@@ -12,7 +12,7 @@ const stopTracks = source => source?.getTracks().forEach(track => track.stop());
 function stop() {
   ++generation;
   clearTimeout(timer);
-  clearTimeout(watchdog);
+  clearTimeout(watchdog); watchdog=null;
   if (stream) {
     for (const track of stream.getTracks()) track.onended = null;
     stopTracks(stream);
@@ -25,6 +25,8 @@ function stop() {
 
 function fallback(text) {
   stop();
+  if (/noire|indisponible|refusé|ne répond|Pas d.image/.test(text))
+    document.dispatchEvent(new CustomEvent("camera-incident",{detail:text.includes("noire")?"black":"camera"}));
   message.textContent = text;
   retry.hidden = false;
 }
@@ -48,6 +50,7 @@ function accept(value, id) {
 }
 
 function watchFrames(id) {
+  let darkSince = null;
   let lastTime = -1;
   let frames = 0;
   let lastChange = performance.now();
@@ -67,6 +70,16 @@ function watchFrames(id) {
         const text = decode(video,video.videoWidth,video.videoHeight,
           frames % 3 ? 720 : 1024, frames % 3 === 2 ? 0.65 : 1);
         if (text) return accept(text,id);
+        if (frames % 3 === 0) {
+          const pixels=context.getImageData(0,0,canvas.width,canvas.height).data;
+          let lit=false;
+          for(let i=0;i<pixels.length;i+=4*199){
+            if (pixels[i]+pixels[i+1]+pixels[i+2]>75) { lit=true; break; }
+          }
+          darkSince=lit?null:(darkSince??performance.now());
+          if (darkSince!==null && performance.now()-darkSince>2800)
+            return fallback("Image noire. Vérifiez l’objectif ou prenez une photo du QR.");
+        }
       } catch {
         return fallback("Lecture vidéo indisponible. Prenez une photo du QR.");
       }
@@ -183,7 +196,7 @@ for (const input of [$("cameraPhoto"),$("qrFileInput")]) {
   input.addEventListener("change",readFile);
 }
 function suspend() {
-  if (deliver && stream) {
+  if (deliver && (stream || watchdog)) {
     fallback("Caméra interrompue. Relancez-la pour continuer.");
   }
 }

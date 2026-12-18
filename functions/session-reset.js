@@ -91,7 +91,7 @@ async function resetActiveSession(db, request, prepare) {
       if (!removed) break;
     }
   }
-  for (const name of ["duelChoices", "captureAttempts", "characterClaims", "players", "logs"]) {
+  for (const name of ["fieldCodes", "duelChoices", "captureAttempts", "characterClaims", "players", "logs"]) {
     await removePages(db.collection(name).where("sessionId", "==", sessionId));
   }
   // Les classements portent des identifiants partagés par les versions

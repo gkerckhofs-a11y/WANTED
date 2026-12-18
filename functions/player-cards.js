@@ -6,7 +6,13 @@ const { HttpsError } = require("firebase-functions/v2/https");
 function selectCards(capacity, characters, players) {
   const claimed = new Map(players.map(p => [p.characterId, p.nickname]));
   const available = characters.filter(c => c.active || claimed.has(c.id));
-  const cards = [...available.filter(c => claimed.has(c.id)), ...available.filter(c => !claimed.has(c.id))];
+  // Position stable pour les cartes déjà imprimées. Ne déplacer que les inscriptions hors lot.
+  const cards = available.slice();
+  for (let i=capacity; Number.isInteger(i) && i>=1 && i<cards.length; i++) {
+    if (!claimed.has(cards[i].id)) continue;
+    const slot = cards.slice(0,capacity).findLastIndex(c=>!claimed.has(c.id));
+    if (slot>=0) [cards[i],cards[slot]]=[cards[slot],cards[i]];
+  }
   if (!Number.isInteger(capacity) || capacity < 1 || claimed.size > capacity ||
       players.length !== claimed.size || claimed.size !== cards.filter(c => claimed.has(c.id)).length)
     throw new HttpsError("failed-precondition", "Les inscriptions et la capacité de cette partie sont incohérentes.");

@@ -88,7 +88,7 @@ for (const size of [20, 80]) {
     await call("orgaUpdateSession", organizer, { patch: { status: "ended" } });
     const final = await call("refreshPublicBoards", bandits[0].uid);
     const names = final.hunters.map(e => e.nickname);
-    assert.equal(names.length, Math.min(target, 15));
+    assert.equal(names.length, target);
     assert.deepEqual(final.hunters, (await read("publicBoards/hunters")).entries);
     assert.ok(names.every(name => hunters.some(h => h.nickname === name)));
     assert.equal((await read("sessions/SESSION_001")).status, "ended");

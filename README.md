@@ -1,10 +1,20 @@
 # WANTED! — Western City
 
-Version 0.8.5.0. Le jeu et son tableau organisateur utilisent le projet Firebase `wanted-9f7b9`, en région `europe-west1`. Les fiches, parties et scores des joueurs sont stockés sur Firestore. Cette archive contient les sources et les tests.
+Version 0.9.0. Le jeu et son tableau organisateur utilisent le projet Firebase `wanted-9f7b9`, en région `europe-west1`. Les fiches, parties et scores des joueurs sont stockés sur Firestore. Cette archive contient les sources et les tests.
 
 ## Préparation en régie
 
 Dans **Paramètres**, saisir la configuration et les règles, puis cliquer sur **Nouvelle partie**. Après confirmation, les réglages sont appliqués et la partie passe en préparation. Le PDF des cartes joueurs est téléchargeable dans le même onglet et dans **Contenu**, bouton **Cartes joueurs — PDF A4**. Il contient une carte par place prévue, avec le surnom et son QR, neuf par page A4. Les cartes déjà attribuées sont incluses. Dans **Live**, ouvrir, suspendre ou terminer la partie.
+
+## Jouer et dépanner une partie
+
+- Le porteur scanne une carte par complice. Chacun suit la même fiche et peut valider les objectifs. Seul le porteur tente le coup et accuse en cas de sabotage.
+- Le chasseur doit se faire recruter. Il reçoit uniquement une phrase d’approche aléatoire dans sa fiche privée. Aider est son choix par défaut. Une réussite lui rapporte sa part en gains individuels. Il peut aussi saboter, se retirer ou engager un duel en cours de mission avant le verdict. Le retrait libère une place sans effacer les indices. Un duel de capture accepté le révèle à son équipe.
+- Cinq duels de capture engagés au maximum par chasseur et par partie, même perdus. La limite par cible et la protection du bandit restent en vigueur. Aucune attente après sabotage.
+- En cas de caméra indisponible, saisir le code de la planche Objets et lieux actualisée ou utiliser la photo. Les anciennes planches restent lisibles si les codes sont inchangés. Pour un recrutement ou un duel, le joueur présente son code temporaire de 90 secondes. Pour la première connexion sans caméra, la régie donne un code privé via Joueurs > Activer une carte sans caméra.
+- Pour un changement de téléphone, contrôler la carte en personne. Dans Joueurs > Gérer, choisir Transférer et communiquer le code en privé. Le joueur ouvre le jeu sur un navigateur sans personnage, choisit Changer de téléphone et entre le code dans les cinq minutes. Le transfert conserve les gains, la mission, le duel, les choix et les tentatives. Réinitialiser efface la progression.
+- Historique permet de filtrer les incidents et les doubles scans. Exporter le CSV avant de créer la partie suivante. Une panne hors connexion peut ne pas parvenir à la régie.
+- La clôture affiche les résultats personnels et le classement complet. Le projecteur révèle les gagnants, puis fait défiler tous les chasseurs et hors-la-loi.
 
 ## Projection et animation
 

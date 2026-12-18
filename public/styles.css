@@ -271,3 +271,49 @@ body.duel-focus #actionDock{display:none}
  .scanner-sheet:has(#qrReader[hidden]){display:block}
  #scanVideo{height:52dvh}
 }
+
+/* Une seule action principale dans la barre fixe. */
+#missionPanel [hidden],#hunterPanel [hidden]{display:none!important}
+#steps{margin:10px 0 12px;padding:0;display:flex;list-style:none;gap:4px}
+#steps li{flex:1;padding:9px 0;text-align:center;border-bottom:3px solid #aa8760;background:#492a1710;font:bold clamp(11px,3.3vw,15px) Arial,sans-serif}
+#steps li.now{background:#713520;color:#fff4db;border-color:#dfa34d}
+#steps li.past{color:#215344;border-color:#215344}
+#missionPanel h3{margin:14px 0 7px}
+#missionHero{height:clamp(74px,14vh,130px);overflow:hidden}
+#missionHero img{height:100%;object-fit:cover}
+#missionPanel .rich-list li{padding:5px 9px}
+#missionPanel .rich-list img{width:44px;height:44px}
+#missionPanel .done .entry-name{text-decoration:line-through}
+#missionPanel .done .tick{color:#265739}
+#missionPanel .participant-list li{overflow-wrap:anywhere}
+#missionPanel .loot-grid{margin-bottom:10px}
+#missionPanel #departure:empty{display:none}
+#missionPanel #abandonMissionBtn{margin:20px auto 0;font-size:14px;background:none;color:#762a20;border:1px solid #ae8466;width:100%}
+#sharePanel summary,#undercover summary,#recover summary{font:700 15px/1.35 Arial,sans-serif;padding:13px 0;cursor:pointer}
+#sharePanel{border-top:1px solid #ffffff36;color:#ffe0a6}
+#sharePanel p,#cover{color:#ffe0a6;line-height:1.5}
+#shareText{letter-spacing:.06em}
+#undercover{border-top:1px solid #b59772;border-bottom:1px solid #b59772}
+#infiltration button,#recoverForm button{width:100%;margin-bottom:8px}
+#manual{display:flex;gap:6px;margin:12px 0 6px}
+#manual input,#recoverForm input{min-width:0;flex:1;font-size:16px;text-transform:uppercase}
+#manual button{padding:10px;font-size:15px}
+#manualHint{display:block;color:#644632;margin-bottom:12px}
+#statusCard{flex-wrap:wrap}
+#recover{width:100%}
+#personalEnd{text-align:center;border:3px double #855a29;background:#f6e5bb}
+#personalEnd h2{font:clamp(21px,6.3vw,34px) Rye,Georgia,serif;color:#703119;overflow-wrap:anywhere}
+#myStats{line-height:1.65}
+#myRank{font-weight:bold;font-size:19px}
+#fullRanks{width:100%}
+
+.jobHeading{display:flex;align-items:baseline;gap:8px;justify-content:space-between}
+#myShare{white-space:nowrap;font:bold 15px Arial,sans-serif;color:#315342}
+#missionAccompliceHelp:empty{display:none}
+#missionPanel .participant-list{margin:0;gap:5px;flex-wrap:wrap}
+#missionPanel .participant-list li{font-size:14px;padding:5px 8px}
+#contractDetails{margin-top:12px;border-top:1px dashed #aa8760}
+#hunterPanel.in-team:not(:has(details[open])){padding:1px 14px}
+#hunterPanel.in-team:not(:has(details[open])) :is(.section-title,#wantedList){display:none}
+#hunterPanel.in-team #undercover{border:0}
+#hunterPanel.in-team #undercover summary{color:#663221}

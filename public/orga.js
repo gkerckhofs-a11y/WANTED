@@ -15,8 +15,7 @@ import {
   onSnapshot,
   query,
   where,
-  orderBy,
-  limit,
+
 } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-functions.js";
 import { firebaseConfig, REGION } from "/firebase-config.js";
@@ -27,6 +26,7 @@ const app = initializeApp(firebaseConfig),
   $ = (id) => document.getElementById(id);
 await setPersistence(auth, browserLocalPersistence);
 const calls = {
+  field: httpsCallable(functions,"fieldAction"),
   session: httpsCallable(functions, "orgaUpdateSession"),
   gameplay: httpsCallable(functions, "orgaUpdateGameplay"),
   content: httpsCallable(functions, "orgaUpdateContent"),
@@ -109,7 +109,7 @@ async function call(name, data = {}, msg = "Enregistrement…") {
   if (panel.open) panel.querySelectorAll("button").forEach((b) => (b.disabled = true));
   try {
     const result = await calls[name](data);
-    if (name !== "printQr" && name !== "reset")
+    if (name !== "field" && name !== "printQr" && name !== "reset")
       notify(
         {
           player: "Fiche mise à jour.",
@@ -249,11 +249,16 @@ function startDashboard() {
       },
       sessionSubscriptions,
     );
-    for (const key of ["players", "missions", "duels"]) {
+    for (const key of ["players", "missions", "duels","logs"]) {
       watch(
         query(collection(db, key), where("sessionId", "==", id)),
         (snap) => {
           state[key] = snap.docs.map((d) => ({ ...d.data(), [key === "players" ? "uid" : "id"]: d.id }));
+          if (key==="logs") {
+            state.logs.sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));
+            renderHistory();
+            return;
+          }
           renderLive();
           if (key === "players") renderPlayers();
         },
@@ -290,10 +295,6 @@ function startDashboard() {
       renderAnnouncement();
     });
   }
-  watch(query(collection(db, "logs"), orderBy("createdAt", "desc"), limit(100)), (snap) => {
-    state.logs = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-    renderHistory();
-  });
 }
 const phaseNames = {
   preparation: "Préparation",
@@ -488,7 +489,7 @@ function renderPlayers() {
               ? "Complice"
               : p.protectionUntil?.toMillis?.() > Date.now()
                 ? "Protection"
-                : "Libre";
+                : "Disponible · carte liée";
         return `<tr><td><strong>${safe(p.nickname)}</strong></td><td data-label="Rôle">${p.role === "hunter" ? "Chasseur" : "Bandit"}</td><td data-label="Bande">${safe(p.gangName || "—")}</td><td data-label="Prime">${money(p.bounty)}</td><td data-label="Gains">${money(p.hunterEarnings)}</td><td data-label="État">${status}</td><td><button class="secondary" data-uid="${safe(p.uid)}" ${locked() ? "disabled" : ""}>Gérer</button></td></tr>`;
       })
       .join("") || '<tr><td colspan="7">Aucun joueur à afficher.</td></tr>';
@@ -559,8 +560,19 @@ handle(playerForm, "submit", async () => {
   await call("player", { uid: selectedPlayer, patch });
   panel.close();
 });
+handle($("activation"),"click",async()=>{
+  const nickname=prompt("Surnom exact de la carte non attribuée en votre possession");
+  if(!nickname?.trim()) return;
+  const {data}=await call("field",{action:"activation",nickname:nickname.trim()});
+  alert(nickname+" · "+data.code+" · 5 minutes. Sur le téléphone du joueur, ouvrir Scanner ma carte et saisir ce code en privé.");
+});
+handle($("transferPlayer"),"click",async()=>{
+  if(!confirm("Vérifiez la carte de "+initialPlayer.nickname+". Remettre le code uniquement à son propriétaire. Le transfert conserve ses gains, sa mission et son duel.")) return;
+  const {data}=await call("field",{action:"transfer",uid:selectedPlayer});
+  alert("Code privé · "+data.code+" · 5 minutes. Sur le nouveau téléphone, choisir Changer de téléphone.");
+});
 handle($("resetPlayer"), "click", async () => {
-  if (confirm("Effacer la progression de " + initialPlayer.nickname + " et libérer sa carte ?")) {
+  if (confirm("Effacer la progression de " + initialPlayer.nickname + " et libérer sa carte ? Sa mission et son duel peuvent être annulés. Pour changer de téléphone, utilisez Transférer.")) {
     await call("resetPlayer", { uid: selectedPlayer }, "Libération de la carte…");
     panel.close();
   }
@@ -690,7 +702,7 @@ const gameDefaults = {
   capturesEnabled: true,
   infiltrationEnabled: true,
   allowHuntersAsAccomplices: true,
-  captureDuringMission: false,
+  captureDuringMission: true,
   zeroBountyCapturable: false,
   tier2Threshold: 30,
   tier3Threshold: 70,
@@ -702,7 +714,7 @@ const gameDefaults = {
   captureProtectionMinutes: 15,
   maxCaptureAttemptsPerTarget: 1,
   mostWantedCount: 15,
-  sabotageCooldownMinutes: 15,
+  sabotageCooldownMinutes: 0,
   sabotageCorrectRecoveryPct: 50,
   hunterSabotageRewardMultiplier: 1,
   banditDuelsEnabled: true,
@@ -715,7 +727,6 @@ const settingDefs = [
   ["capturesEnabled", "Captures autorisées", "bool"],
   ["infiltrationEnabled", "Sabotage / infiltration", "bool"],
   ["allowHuntersAsAccomplices", "Chasseurs comme complices", "bool"],
-  ["captureDuringMission", "Chasseur infiltré autorisé à lancer une capture", "bool"],
   ["zeroBountyCapturable", "Cible à $0 capturable", "bool"],
   ["banditDuelsEnabled", "Duels entre hors-la-loi", "bool"],
   ["tier2Threshold", "Niveau 2 à $", "num"],
@@ -728,7 +739,6 @@ const settingDefs = [
   ["captureProtectionMinutes", "Protection capture (min)", "num"],
   ["maxCaptureAttemptsPerTarget", "Tentatives / cible", "num"],
   ["mostWantedCount", "Taille Most Wanted", "num"],
-  ["sabotageCooldownMinutes", "Délai entre sabotages (min)", "num"],
   ["sabotageCorrectRecoveryPct", "Récupération bonne accusation %", "num"],
   ["hunterSabotageRewardMultiplier", "Récompense sabotage × part", "num"],
   ["banditDuelStake", "Vol max duel hors-la-loi $", "num"],
@@ -740,10 +750,10 @@ $("gameplayForm").addEventListener("input", () => {
   renderPhaseControls();
 });
 const ruleGroups = [
-  ["Actions autorisées", settingDefs.slice(0, 8)],
-  ["Niveaux et primes", settingDefs.slice(8, 11)],
-  ["Captures et classement", settingDefs.slice(11, 18)],
-  ["Sabotage et duels", settingDefs.slice(18)],
+  ["Actions autorisées", settingDefs.slice(0, 7)],
+  ["Niveaux et primes", settingDefs.slice(7, 10)],
+  ["Captures et classement", settingDefs.slice(10, 17)],
+  ["Sabotage et duels", settingDefs.slice(17)],
 ];
 function renderGameplay() {
   if (gameplayDraft) return;
@@ -755,7 +765,7 @@ function renderGameplay() {
         .map(([k, label, type]) =>
           type === "bool"
             ? `<div class="setting toggle"><label><input type="checkbox" data-g="${k}" ${state.gameplay[k] !== false ? "checked" : ""}> ${label}</label></div>`
-            : `<div class="setting"><label>${label}<input type="number" step="any" min="0" required data-g="${k}" value="${Number(state.gameplay[k] ?? 0)}"></label></div>`,
+            : `<div class="setting"><label>${label}<input type="number" ${["hunterWinScore","banditEscapeWinScore","maxCaptureAttemptsPerTarget","banditDuelWinScore"].includes(k)?'step="1" min="1"':'step="any" min="0"'} required data-g="${k}" value="${Number(state.gameplay[k] ?? 0)}"></label></div>`,
         )
         .join("");
       return `<details data-group="${title}" ${expanded.has(title) ? "open" : ""}><summary>${title}</summary><div class="rule-fields">${controls}</div></details>`;
@@ -948,6 +958,7 @@ function renderAnnouncement() {
   $("clearAnnouncementBtn").disabled = locked() || !a.active;
 }
 const historyNames = {
+  MISSION_LEAVE:"Retrait du coup",MISSION_REVEAL:"Chasseur révélé",PLAYER_TRANSFER:"Transfert de carte",PLAYER_RESET:"Carte libérée",INCIDENT:"Incident",
   PLAYER_JOIN: "Inscription",
   ORGA_SESSION_UPDATE: "Partie modifiée",
   ORGA_PLAYER_PATCH: "Fiche modifiée",
@@ -965,8 +976,19 @@ const historyNames = {
   SALOON_DUEL_RESOLVED: "Duel terminé",
   ORGA_ANNOUNCEMENT: "Annonce",
 };
+const modes={mission:"Mission",claim:"Inscription",recruit:"Recrutement",capture:"Capture","bandit-duel":"Saloon"};
+const failure=l=>l.type==="INCIDENT" || l.alreadyValidated;
+$("failOnly").onchange=renderHistory;
+$("exportLog").onclick=()=>{
+  const lines=state.logs.map(l=>[l.createdAt?.toDate?.().toISOString(),historyNames[l.type]||l.type,l.nickname||l.targetNickname,l.itemOrPlaceName,modes[l.mode],l.alreadyValidated?"Déjà validé":l.text]);
+  const csv=[["Heure UTC","Action","Surnom","Objectif","Contexte","Message"],...lines].map(row=>row.map(v=>'"'+String(v??"").replace(/^[=+@\-]/,"'$&").replaceAll('"','""')+'"').join(";")).join("\n");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"}));
+  a.download="WANTED-historique.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
 function renderHistory() {
-  const rows = state.logs.filter((l) =>
+  $("failCount").textContent="("+state.logs.filter(failure).length+")";
+  const rows = state.logs.filter(l=>!$("failOnly").checked || failure(l)).filter((l) =>
     l.sessionId
       ? l.sessionId === state.sessionId
       : (l.createdAt?.toMillis?.() || 0) >= (state.session?.lastResetAt?.toMillis?.() || 0),
@@ -976,6 +998,7 @@ function renderHistory() {
       .map((l) => {
         const people = [
           l.nickname,
+          modes[l.mode], l.alreadyValidated?"Déjà validé":"",
           l.recruitedNickname,
           l.itemOrPlaceName,
           l.winnerNickname,

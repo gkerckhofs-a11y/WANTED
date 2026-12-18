@@ -27,7 +27,9 @@ service cloud.firestore {
     }
 
     match /missions/{missionId} {
-      allow read: if isOrga() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow read: if isOrga() || (signedIn() && (resource.data.ownerUid == request.auth.uid ||
+        (resource.data.get("shared", false) == true &&
+          get(/databases/$(database)/documents/players/$(request.auth.uid)).data.get("activeParticipationMissionId", null) == missionId)));
       allow create, update, delete: if false;
     }
 

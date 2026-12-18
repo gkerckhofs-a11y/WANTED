@@ -8,6 +8,8 @@ initializeApp();
 setGlobalOptions({ region: "europe-west1", maxInstances: 30, invoker: "public" });
 
 const db = getFirestore();
+const {catalogue,checkCodes,shortCode,printCatalog,cardAction,readCard} = require("./field.js");
+exports.fieldAction = onCall(request=>cardAction(request,{db,requireAuth,requireOrga,editableSession}));
 
 
 function normalizeNickname(value) {
@@ -51,7 +53,7 @@ const GAMEPLAY_DEFAULTS = {
   capturesEnabled: true,
   infiltrationEnabled: true,
   allowHuntersAsAccomplices: true,
-  captureDuringMission: false,
+  captureDuringMission: true,
   zeroBountyCapturable: false,
   tier2Threshold: 30,
   tier3Threshold: 70,
@@ -63,7 +65,7 @@ const GAMEPLAY_DEFAULTS = {
   captureProtectionMinutes: 15,
   maxCaptureAttemptsPerTarget: 1,
   mostWantedCount: 15,
-  sabotageCooldownMinutes: 15,
+  sabotageCooldownMinutes: 0,
   sabotageCorrectRecoveryPct: 50,
   hunterSabotageRewardMultiplier: 1,
   banditDuelsEnabled: true,
@@ -92,6 +94,12 @@ async function ensureSessionPlayable(sessionId, feature, tx) {
   if (sessionDoc.data().status !== "open") throw new HttpsError("failed-precondition", "La partie n'est pas ouverte.");
   if (feature && settings[feature] === false) throw new HttpsError("failed-precondition", "Cette mécanique est actuellement désactivée par l'organisateur.");
   return { session: sessionDoc.data(), settings };
+}
+
+async function coverPhrase(tx,active) {
+  const gangs=(await tx.get(db.collection("gangs"))).docs.filter(g=>g.get("active")!==false && (!active?.length || active.includes(g.id)));
+  const phrases=gangs.map(g=>String(g.get("phraseQ")||"").trim()).filter(Boolean);
+  return sample(phrases) || null;
 }
 
 function sample(arr) {
@@ -123,11 +131,51 @@ function participantPublic(player) {
   };
 }
 
-function isCooldownActive(player) {
-  const ts = player.sabotageCooldownUntil;
-  if (!ts || typeof ts.toMillis !== "function") return false;
-  return ts.toMillis() > Date.now();
+function checkHunt(p) {
+  if ((p.huntCount || 0) >= 5) throw new HttpsError("resource-exhausted", "Vos cinq duels de capture sont utilisés. Vous pouvez encore vous infiltrer.");
+  if (p.waitingForAccusation) throw new HttpsError("failed-precondition", "Attendez la fin de l’accusation.");
 }
+
+function releaseSeat(tx, missionDoc, p, reveal) {
+  const m = missionDoc.data();
+  if (!m || m.status !== "active" || m.sessionId !== p.sessionId ||
+      m.ownerUid === p.uid || !m.participants.some(x=>x.uid===p.uid))
+    throw new HttpsError("failed-precondition", "Ce coup n’est plus ouvert.");
+  tx.update(missionDoc.ref, {
+    participants: m.participants.filter(x=>x.uid!==p.uid),
+    departure: {nickname:p.nickname, revealed:reveal},
+    updatedAt:FieldValue.serverTimestamp()
+  });
+  tx.set(db.collection("logs").doc(), {
+    type: reveal ? "MISSION_REVEAL" : "MISSION_LEAVE",
+    sessionId:p.sessionId, missionId:missionDoc.id, nickname:p.nickname, createdAt:FieldValue.serverTimestamp()
+  });
+}
+
+exports.infiltration = onCall(async request => {
+  const uid = requireAuth(request);
+  const {missionId, action} = request.data || {};
+  return db.runTransaction(async tx => {
+    const player = await tx.get(db.collection("players").doc(uid));
+    const p = player.data();
+    if (p?.role !== "hunter" || !missionId || missionId !== p.activeParticipationMissionId ||
+        p.activeDuelId || p.waitingForAccusation)
+      throw new HttpsError("failed-precondition","Vous ne pouvez pas agir sur ce coup.");
+    await ensureSessionPlayable(p.sessionId,"missionsEnabled",tx);
+    const m = await tx.get(db.collection("missions").doc(missionId));
+    if (m.get("status") !== "active" || !m.get("participants")?.some(x=>x.uid===uid))
+      throw new HttpsError("failed-precondition","Le coup est terminé.");
+    if (!["leave","help","sabotage"].includes(action)) throw new HttpsError("invalid-argument","Choix inconnu.");
+    if (action==="leave") releaseSeat(tx,m,p,false);
+    // Le choix reste dans la fiche privée. Le document partagé ne contient aucun rôle.
+    tx.update(player.ref, {
+      sabotageMission:action==="sabotage" ? missionId : null,
+      activeParticipationMissionId:action==="leave" ? null : missionId,
+      updatedAt:FieldValue.serverTimestamp()
+    });
+    return {ok:true};
+  });
+});
 
 // Le journal privé contient les identités. L’écran ne reçoit que des totaux
 // et la nature du dernier résultat, validés dans la transaction du jeu.
@@ -143,9 +191,9 @@ async function stageLeaderboards(tx, sessionId, status) {
     getGameplaySettings(tx),
     tx.get(db.collection("players").where("sessionId", "==", sessionId))
   ]);
-  const top = Math.max(1, Math.min(100, Number(gameplay.mostWantedCount ?? 15)));
+  const top = status === "ended" ? snapshot.size : Math.max(1, Math.min(100, Number(gameplay.mostWantedCount ?? 15)));
   const players = snapshot.docs.map(d => d.data());
-  const bandits = players.filter(p => p.role === "bandit" && p.bounty > 0)
+  const bandits = players.filter(p => p.role === "bandit" && (status==="ended" || p.bounty > 0))
     .sort((a, b) => b.bounty - a.bounty)
     .slice(0, top).map(p => ({ nickname: p.nickname, bounty: Number(p.bounty) }));
   const hunters = status === "ended" ? players.filter(p => p.role === "hunter")
@@ -186,7 +234,7 @@ async function admitInOrder(operation) {
 
 exports.claimCharacter = onCall(async (request) => {
   const uid = requireAuth(request);
-  const token = String(request.data?.token || "").trim();
+  const token = await readCard(db,request.data?.token,true);
   if (!token) {
     throw new HttpsError("invalid-argument", "QR personnage manquant.");
   }
@@ -194,7 +242,11 @@ exports.claimCharacter = onCall(async (request) => {
   const playerRef = db.collection("players").doc(uid);
   return admitInOrder(async tx => {
     const playerNow = await tx.get(playerRef);
-    if (playerNow.exists) return { ok: true, alreadyClaimed: true, player: playerNow.data() };
+    if (playerNow.exists) {
+      const own=await tx.get(db.collection("characters").doc(playerNow.get("characterId")));
+      if (own.get("qrToken")!==token) throw new HttpsError("already-exists","Ce téléphone est déjà lié à "+playerNow.get("nickname")+".");
+      return { ok: true, alreadyClaimed: true, player: playerNow.data() };
+    }
 
     const [charSnap, config] = await Promise.all([
       tx.get(db.collection("characters").where("qrToken", "==", token).where("active", "==", true).limit(1)),
@@ -208,6 +260,7 @@ exports.claimCharacter = onCall(async (request) => {
     const characterDoc = charSnap.docs[0];
     const character = characterDoc.data();
     const claimRef = db.collection("characterClaims").doc(`${sessionId}__${characterDoc.id}`);
+    if (request.data?.preview) return {nickname:character.nickname};
     const claimNow = await tx.get(claimRef);
     if (claimNow.exists && claimNow.data().uid !== uid) {
       throw new HttpsError("already-exists", "Cette carte est déjà utilisée.");
@@ -256,11 +309,11 @@ exports.claimCharacter = onCall(async (request) => {
       gangId,
       gangName: gang?.name || null,
       gangColor: gang?.color || null,
-      phraseQ: gang?.phraseQ || null,
+      phraseQ: role==="hunter" ? await coverPhrase(tx,s.activeGangIds) : gang?.phraseQ || null,
       phraseA: gang?.phraseA || null,
       gesture: gang?.gesture || null,
       bounty: 0,
-      hunterEarnings: 0,
+      hunterEarnings: 0, huntCount: 0, capturesWon:0, missionsWon:0, duelsWon:0, duelsPlayed:0,
       activeMissionId: null,
       activeParticipationMissionId: null,
       activeDuelId: null,
@@ -388,6 +441,7 @@ exports.requestMission = onCall(async (request) => {
       sharePerPerson,
       lootTotal,
       requiredAccomplices,
+      shared: true,
       participants: [participantPublic({ uid, nickname: player.nickname })],
       items: selectedItems.map(i => ({
         id: i.id,
@@ -487,9 +541,9 @@ exports.confirmRecruitment = onCall(async (request) => {
   const missionId = String(request.data?.missionId || "").trim();
   const expectedNickname = String(request.data?.nickname || "").trim();
   const expectedKey = normalizeNickname(expectedNickname);
-  const cardToken = String(request.data?.cardToken || "").trim();
+  const cardToken = await readCard(db, request.data?.cardToken);
 
-  if (!missionId || !expectedKey || !cardToken) {
+  if (!missionId || !cardToken) {
     throw new HttpsError("invalid-argument", "Informations de recrutement incomplètes.");
   }
 
@@ -520,7 +574,7 @@ exports.confirmRecruitment = onCall(async (request) => {
     const characterId = charSnap.docs[0].id;
     const character = charSnap.docs[0].data();
 
-    if (normalizeNickname(character.nickname) !== expectedKey) {
+    if (expectedKey && normalizeNickname(character.nickname) !== expectedKey) {
       throw new HttpsError("failed-precondition", `Cette carte n'appartient pas à ${expectedNickname}.`);
     }
 
@@ -530,7 +584,7 @@ exports.confirmRecruitment = onCall(async (request) => {
       .limit(1));
 
     if (playerSnap.empty) {
-      throw new HttpsError("failed-precondition", `${expectedNickname} doit d'abord avoir activé sa propre carte.`);
+      throw new HttpsError("failed-precondition", `${expectedNickname || 'Ce joueur'} doit d’abord activer sa carte.`);
     }
 
     const targetDoc = playerSnap.docs[0];
@@ -546,7 +600,7 @@ exports.confirmRecruitment = onCall(async (request) => {
     if (targetDoc.id === uid) {
       throw new HttpsError("invalid-argument", "Vous ne pouvez pas vous recruter vous-même.");
     }
-    if (normalizeNickname(recruited.nickname) !== expectedKey) {
+    if (expectedKey && normalizeNickname(recruited.nickname) !== expectedKey) {
       throw new HttpsError("failed-precondition", "Le surnom ne correspond pas à la carte scannée.");
     }
     if (recruited.activeMissionId || recruited.activeParticipationMissionId) {
@@ -558,10 +612,6 @@ exports.confirmRecruitment = onCall(async (request) => {
     if (recruited.role === "hunter" && (!gameplay.infiltrationEnabled || !gameplay.allowHuntersAsAccomplices)) {
       throw new HttpsError("failed-precondition", "Les chasseurs ne peuvent pas rejoindre les coups pour le moment.");
     }
-    if (recruited.role === "hunter" && isCooldownActive(recruited)) {
-      throw new HttpsError("failed-precondition", "Ce joueur ne peut pas rejoindre un nouveau coup pour le moment.");
-    }
-
     const participants = mission.participants || [];
     if (participants.some(p => p.uid === targetDoc.id)) {
       throw new HttpsError("already-exists", "Ce joueur participe déjà au coup.");
@@ -576,12 +626,12 @@ exports.confirmRecruitment = onCall(async (request) => {
     ];
 
     tx.update(missionRef, {
-      participants: nextParticipants,
+      participants: nextParticipants, departure:null,
       updatedAt: FieldValue.serverTimestamp()
     });
 
     tx.update(targetRef, {
-      activeParticipationMissionId: missionId,
+      activeParticipationMissionId: missionId, sabotageMission:null, sabotageCooldownUntil:null,
       waitingForAccusation: null,
       lastNotice: {
         type: "MISSION_JOIN",
@@ -607,16 +657,14 @@ exports.confirmRecruitment = onCall(async (request) => {
 });
 
 async function resolveScanToken(tx, token) {
-  const [itemSnap, placeSnap] = await Promise.all([
-    tx.get(db.collection("items").where("qrToken", "==", token).where("active", "==", true).limit(1)),
-    tx.get(db.collection("places").where("qrToken", "==", token).where("active", "==", true).limit(1))
-  ]);
-
-  if (!itemSnap.empty) {
-    return { kind: "item", id: itemSnap.docs[0].id, data: itemSnap.docs[0].data() };
-  }
-  if (!placeSnap.empty) {
-    return { kind: "place", id: placeSnap.docs[0].id, data: placeSnap.docs[0].data() };
+  const docs = /^[A-F0-9]{6}$/i.test(token) ? await catalogue(tx)
+    : (await Promise.all(["items","places"].map(name=>tx.get(db.collection(name)
+      .where("active","==",true).where("qrToken","==",token).limit(2))))).flatMap(s=>s.docs);
+  const matches = docs.filter(d=>d.get("qrToken")===token || shortCode(d.get("qrToken"))===token.toUpperCase());
+  if (matches.length>1) throw new HttpsError("failed-precondition","Code en double. Prévenez la régie.");
+  if (matches.length) {
+    const d=matches[0];
+    return {kind:d.ref.parent.id==="items"?"item":"place", id:d.id, data:d.data()};
   }
   return null;
 }
@@ -750,7 +798,6 @@ exports.scanGameToken = onCall(async (request) => {
       nickname: scannedBy,
       missionId: missionRef.id,
       missionOwnerUid: m.ownerUid,
-      token,
       kind: resolved.kind,
       itemOrPlaceName: result?.name || "",
       alreadyValidated: Boolean(result?.alreadyValidated),
@@ -809,18 +856,19 @@ exports.resolveMission = onCall(async (request) => {
     }
 
     const players = pDocs.map(d => ({ uid: d.id, ref: d.ref, ...d.data() }));
-    const hunters = players.filter(p => p.role === "hunter");
+    const hunters = players.filter(p => p.role === "hunter" && p.sabotageMission === missionRef.id);
+    const helpers = players.filter(p => p.role==="hunter" && p.sabotageMission!==missionRef.id);
     const bandits = players.filter(p => p.role === "bandit");
     const share = Number(mission.sharePerPerson || 0);
 
     if (hunters.length > 0) {
-      // Seul le porteur lit la mission. Les complices reçoivent le même état privé.
+      // L’identité des saboteurs reste privée pendant l’accusation.
       for (const p of players) {
         if (p.uid !== uid) tx.update(p.ref, { waitingForAccusation: missionRef.id });
       }
       tx.update(missionRef, {
         status: "sabotaged_pending_accusation",
-        sabotageDetected: true,
+        sabotageDetected: true, voluntarySabotage:true,
         sabotagedAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp()
       });
@@ -841,11 +889,16 @@ exports.resolveMission = onCall(async (request) => {
       return;
     }
 
-    // Aucun chasseur : partage égal du butin entre tous les bandits.
+    for (const h of helpers) tx.update(h.ref,{
+      hunterEarnings:FieldValue.increment(share), missionsWon:FieldValue.increment(1),
+      activeParticipationMissionId:null, sabotageMission:null, waitingForAccusation:null,
+      lastNotice:{type:"MISSION_SUCCESS",resultAmount:share,title:"Coup réussi",text:"Votre part rejoint vos gains de chasseur.",at:Timestamp.now()},
+      updatedAt:FieldValue.serverTimestamp()
+    });
     const gangIncrements = {};
     for (const p of bandits) {
       tx.update(p.ref, {
-        bounty: Number(p.bounty || 0) + share,
+        bounty: Number(p.bounty || 0) + share, missionsWon:FieldValue.increment(1),
         activeMissionId: p.uid === uid ? null : p.activeMissionId || null,
         activeParticipationMissionId: p.uid === uid ? p.activeParticipationMissionId || null : null,
         lastNotice: {
@@ -949,16 +1002,25 @@ exports.accuseSaboteur = onCall(async (request) => {
     }
     if (pDocs.some(d => !d.exists)) throw new HttpsError("failed-precondition", "Un participant a quitté la partie.");
     const players = pDocs.map(d => ({ uid: d.id, ref: d.ref, ...d.data() }));
-    const hunters = players.filter(p => p.role === "hunter");
+    const hunters = players.filter(p => p.role === "hunter" && p.sabotageMission === missionRef.id);
+    const helpers = players.filter(p => p.role==="hunter" && p.sabotageMission!==missionRef.id);
     const bandits = players.filter(p => p.role === "bandit");
     const accused = players.find(p => p.uid === accusedParticipant.uid);
-    const correct = accused?.role === "hunter";
+    // Ancien coup déjà saboté avant la mise à jour.
+    if (!mission.voluntarySabotage) hunters.push(...helpers.splice(0));
+    const correct = hunters.some(p=>p.uid===accused?.uid);
     const share = Number(mission.sharePerPerson || 0);
     const recoveryEach = share * (Math.max(0, Math.min(100, Number(gameplay.sabotageCorrectRecoveryPct || 0))) / 100);
     const hunterReward = share * Math.max(0, Number(gameplay.hunterSabotageRewardMultiplier || 0));
-    const cooldownMinutes = Math.max(0, Number(gameplay.sabotageCooldownMinutes || 0));
-    const cooldownUntil = Timestamp.fromMillis(Date.now() + cooldownMinutes * 60 * 1000);
-
+    for (const h of helpers) {
+      const amount=correct?recoveryEach:0;
+      tx.update(h.ref, {
+        hunterEarnings:FieldValue.increment(amount), activeParticipationMissionId:null, waitingForAccusation:null, sabotageMission:null,
+        lastNotice:{type:correct?"SABOTEUR_CAUGHT":"SABOTAGE_LOSS",resultAmount:amount,
+          title:correct?"Traître démasqué":"Échec du coup",text:"Votre part après sabotage : "+amount+" $",at:Timestamp.now()},
+        updatedAt:FieldValue.serverTimestamp()
+      });
+    }
     const gangIncrements = {};
 
     if (correct) {
@@ -983,7 +1045,7 @@ exports.accuseSaboteur = onCall(async (request) => {
       for (const h of hunters) {
         tx.update(h.ref, {
           activeParticipationMissionId: null,
-          sabotageCooldownUntil: cooldownUntil,
+          sabotageCooldownUntil: null, sabotageMission:null,
           waitingForAccusation: null,
           lastNotice: {
             type: "HUNTER_EXPOSED",
@@ -1016,7 +1078,7 @@ exports.accuseSaboteur = onCall(async (request) => {
         tx.update(h.ref, {
           hunterEarnings: Number(h.hunterEarnings || 0) + hunterReward,
           activeParticipationMissionId: null,
-          sabotageCooldownUntil: cooldownUntil,
+          sabotageCooldownUntil: null, sabotageMission:null,
           waitingForAccusation: null,
           lastNotice: {
             type: "SABOTAGE_WIN",
@@ -1196,9 +1258,7 @@ exports.prepareCapture = onCall(async (request) => {
     if (hunter.activeDuelId) {
       throw new HttpsError("failed-precondition", "Vous avez déjà un duel en cours.");
     }
-    if (!gameplay.captureDuringMission && hunter.activeParticipationMissionId) {
-      throw new HttpsError("failed-precondition", "Vous êtes actuellement infiltré dans un coup. Terminez cette infiltration avant de chasser.");
-    }
+    checkHunt(hunter);
     if (hunter.nicknameKey === nicknameKey) {
       throw new HttpsError("invalid-argument", "Vous ne pouvez pas vous prendre vous-même pour cible.");
     }
@@ -1230,7 +1290,7 @@ exports.confirmCapture = onCall(async (request) => {
   const hunterUid = requireAuth(request);
   const expectedNickname = String(request.data?.nickname || "").trim();
   const expectedKey = normalizeNickname(expectedNickname);
-  const cardToken = String(request.data?.cardToken || "").trim();
+  const cardToken = await readCard(db, request.data?.cardToken);
 
   if (!expectedKey || !cardToken) {
     throw new HttpsError("invalid-argument", "Cible ou carte manquante.");
@@ -1258,7 +1318,7 @@ exports.confirmCapture = onCall(async (request) => {
   if (!targetDoc) {
     throw new HttpsError(
       "failed-precondition",
-      `${expectedNickname} doit d'abord avoir activé sa propre carte.`
+      `${expectedNickname || 'Ce joueur'} doit d’abord activer sa carte.`
     );
   }
 
@@ -1294,9 +1354,7 @@ exports.confirmCapture = onCall(async (request) => {
     if (hunter.activeDuelId) {
       throw new HttpsError("failed-precondition", "Vous avez déjà un duel en cours.");
     }
-    if (!gameplay.captureDuringMission && hunter.activeParticipationMissionId) {
-      throw new HttpsError("failed-precondition", "Vous êtes actuellement infiltré dans un coup.");
-    }
+    checkHunt(hunter);
     if (target.activeDuelId) {
       throw new HttpsError("failed-precondition", "Cette cible est déjà confrontée à un autre chasseur.");
     }
@@ -1324,6 +1382,10 @@ exports.confirmCapture = onCall(async (request) => {
       throw new HttpsError("already-exists", `Vous avez déjà utilisé vos ${maxAttempts} tentative(s) contre cette cible pendant cette soirée.`);
     }
 
+    if (hunter.activeParticipationMissionId) {
+      const m = await tx.get(db.collection("missions").doc(hunter.activeParticipationMissionId));
+      releaseSeat(tx,m,hunter,true);
+    }
     duelPublic = {
       sessionId: hunter.sessionId,
       hunterUid,
@@ -1360,6 +1422,7 @@ exports.confirmCapture = onCall(async (request) => {
     tx.set(duelRef, duelPublic);
 
     tx.update(hunterRef, {
+      huntCount:FieldValue.increment(1), activeParticipationMissionId:null, sabotageMission:null,
       activeDuelId: duelRef.id,
       lastNotice: {
         type: "CAPTURE_DUEL",
@@ -1405,7 +1468,7 @@ exports.confirmCapture = onCall(async (request) => {
 
 exports.startBanditDuel = onCall(async (request) => {
   const challengerUid = requireAuth(request);
-  const cardToken = String(request.data?.cardToken || "").trim();
+  const cardToken = await readCard(db, request.data?.cardToken);
   if (!cardToken) throw new HttpsError("invalid-argument", "Carte adverse manquante.");
 
   const charSnap = await db.collection("characters")
@@ -1587,8 +1650,8 @@ exports.chooseDuelMove = onCall(async (request) => {
         const winnerFunds=Math.max(0,Number(winnerP[winnerField]||0));
         const loserFunds=Math.max(0,Number(loserP[loserField]||0));
         const stolen=Math.min(Math.max(0,Number(duel.stake ?? 10)),loserFunds);
-        const winnerPatch={activeDuelId:null,lastNotice:{type:"SALOON_DUEL_WIN",title:"DUEL REMPORTÉ !",text:`${loserP.nickname} mord la poussière. Vous repartez avec $${stolen}.`,resultAmountText:stolen>0?`+$${stolen}`:"$0",resultTone:"success",at:Timestamp.now()},updatedAt:FieldValue.serverTimestamp()};
-        const loserPatch={activeDuelId:null,lastNotice:{type:"SALOON_DUEL_LOSS",title:"VOUS AVEZ MORDU LA POUSSIÈRE",text:`${winnerP.nickname} a été plus rapide et repart avec $${stolen}.`,resultAmountText:stolen>0?`-$${stolen}`:"$0",resultTone:"error",at:Timestamp.now()},updatedAt:FieldValue.serverTimestamp()};
+        const winnerPatch={duelsPlayed:FieldValue.increment(1),duelsWon:FieldValue.increment(1),activeDuelId:null,lastNotice:{type:"SALOON_DUEL_WIN",title:"DUEL REMPORTÉ !",text:`${loserP.nickname} mord la poussière. Vous repartez avec $${stolen}.`,resultAmountText:stolen>0?`+$${stolen}`:"$0",resultTone:"success",at:Timestamp.now()},updatedAt:FieldValue.serverTimestamp()};
+        const loserPatch={duelsPlayed:FieldValue.increment(1),activeDuelId:null,lastNotice:{type:"SALOON_DUEL_LOSS",title:"VOUS AVEZ MORDU LA POUSSIÈRE",text:`${winnerP.nickname} a été plus rapide et repart avec $${stolen}.`,resultAmountText:stolen>0?`-$${stolen}`:"$0",resultTone:"error",at:Timestamp.now()},updatedAt:FieldValue.serverTimestamp()};
         winnerPatch[winnerField]=winnerFunds+stolen;
         loserPatch[loserField]=Math.max(0,loserFunds-stolen);
         tx.update(winnerRef,winnerPatch);
@@ -1620,8 +1683,8 @@ exports.chooseDuelMove = onCall(async (request) => {
     if(hunterScore>=Number(duel.hunterWinScore||2)){
       const capturedBounty=Number(bandit.bounty||0), protectionMinutes=Math.max(0,Number(duel.captureProtectionMinutes||0));
       const protectionUntil=Timestamp.fromMillis(Date.now()+protectionMinutes*60000);
-      tx.update(p1Ref,{hunterEarnings:Number(hunter.hunterEarnings||0)+capturedBounty,activeDuelId:null,lastNotice:{type:"CAPTURE_WIN",title:"PRIME ENCAISSÉE !",text:`Vous capturez ${bandit.nickname} et empochez $${capturedBounty}.`,resultAmountText:`+$${capturedBounty}`,resultTone:"success",at:Timestamp.now()},updatedAt:FieldValue.serverTimestamp()});
-      tx.update(p2Ref,{bounty:0,activeDuelId:null,protectionUntil,lastNotice:{type:"CAPTURE_LOSS",title:"CAPTURÉ !",text:`${hunter.nickname} empoche votre prime. Votre prime retombe à $0 et vous êtes protégé pendant ${protectionMinutes} minutes.`,resultAmountText:"PRIME $0",resultTone:"error",at:Timestamp.now()},updatedAt:FieldValue.serverTimestamp()});
+      tx.update(p1Ref,{duelsPlayed:FieldValue.increment(1),duelsWon:FieldValue.increment(1),capturesWon:FieldValue.increment(1),hunterEarnings:Number(hunter.hunterEarnings||0)+capturedBounty,activeDuelId:null,lastNotice:{type:"CAPTURE_WIN",title:"PRIME ENCAISSÉE !",text:`Vous capturez ${bandit.nickname} et empochez $${capturedBounty}.`,resultAmountText:`+$${capturedBounty}`,resultTone:"success",at:Timestamp.now()},updatedAt:FieldValue.serverTimestamp()});
+      tx.update(p2Ref,{duelsPlayed:FieldValue.increment(1),bounty:0,activeDuelId:null,protectionUntil,lastNotice:{type:"CAPTURE_LOSS",title:"CAPTURÉ !",text:`${hunter.nickname} empoche votre prime. Votre prime retombe à $0 et vous êtes protégé pendant ${protectionMinutes} minutes.`,resultAmountText:"PRIME $0",resultTone:"error",at:Timestamp.now()},updatedAt:FieldValue.serverTimestamp()});
       if(bandit.gangId&&capturedBounty>0) tx.update(db.collection("publicBoards").doc("gangs"),{[`scores.${bandit.gangId}`]:FieldValue.increment(-capturedBounty),updatedAt:FieldValue.serverTimestamp()});
       tx.update(attemptRef,{status:"hunter_win",capturedBounty,completedAt:FieldValue.serverTimestamp()});
       tx.update(duelRef,{status:"resolved",hunterScore,banditScore,submittedCount:0,lastRound:roundSummary,result:{winner:"hunter",capturedBounty},updatedAt:FieldValue.serverTimestamp(),completedAt:FieldValue.serverTimestamp()});
@@ -1630,8 +1693,8 @@ exports.chooseDuelMove = onCall(async (request) => {
       refreshSessionId=duel.sessionId;response={ok:true,resolved:true,winner:"hunter",message:`${hunter.nickname} gagne la manche et capture ${bandit.nickname} pour $${capturedBounty}.`};return;
     }
     if(banditScore>=Number(duel.banditEscapeWinScore||2)){
-      tx.update(p1Ref,{activeDuelId:null,lastNotice:{type:"CAPTURE_FAIL",title:"LA CIBLE S’ÉCHAPPE",text:`${bandit.nickname} vous échappe. Cette tentative est consommée.`,resultAmountText:"TENTATIVE PERDUE",resultTone:"error",at:Timestamp.now()},updatedAt:FieldValue.serverTimestamp()});
-      tx.update(p2Ref,{bounty:Number(bandit.bounty||0)+Number(duel.escapeBonus||0),activeDuelId:null,lastNotice:{type:"ESCAPE_WIN",title:"BELLE ÉCHAPPÉE !",text:`Vous semez ${hunter.nickname}. Votre prime augmente de $${Number(duel.escapeBonus||0)}.`,resultAmountText:`+$${Number(duel.escapeBonus||0)}`,resultTone:"success",at:Timestamp.now()},updatedAt:FieldValue.serverTimestamp()});
+      tx.update(p1Ref,{duelsPlayed:FieldValue.increment(1),activeDuelId:null,lastNotice:{type:"CAPTURE_FAIL",title:"LA CIBLE S’ÉCHAPPE",text:`${bandit.nickname} vous échappe. Cette tentative est consommée.`,resultAmountText:"TENTATIVE PERDUE",resultTone:"error",at:Timestamp.now()},updatedAt:FieldValue.serverTimestamp()});
+      tx.update(p2Ref,{duelsPlayed:FieldValue.increment(1),duelsWon:FieldValue.increment(1),bounty:Number(bandit.bounty||0)+Number(duel.escapeBonus||0),activeDuelId:null,lastNotice:{type:"ESCAPE_WIN",title:"BELLE ÉCHAPPÉE !",text:`Vous semez ${hunter.nickname}. Votre prime augmente de $${Number(duel.escapeBonus||0)}.`,resultAmountText:`+$${Number(duel.escapeBonus||0)}`,resultTone:"success",at:Timestamp.now()},updatedAt:FieldValue.serverTimestamp()});
       if(bandit.gangId) tx.update(db.collection("publicBoards").doc("gangs"),{[`scores.${bandit.gangId}`]:FieldValue.increment(Number(duel.escapeBonus||0)),updatedAt:FieldValue.serverTimestamp()});
       tx.update(attemptRef,{status:"bandit_escape",escapeBonus:Number(duel.escapeBonus||0),completedAt:FieldValue.serverTimestamp()});
       tx.update(duelRef,{status:"resolved",hunterScore,banditScore,submittedCount:0,lastRound:roundSummary,result:{winner:"bandit",escapeBonus:Number(duel.escapeBonus||0)},updatedAt:FieldValue.serverTimestamp(),completedAt:FieldValue.serverTimestamp()});
@@ -1666,10 +1729,8 @@ exports.orgaPrintQr = onCall(async (request) => {
     const pdf = await makePdf(deck.cards);
     return { pdf: pdf.toString("base64"), name: deck.name, count: deck.cards.length };
   }
-  const { readFile } = require("node:fs/promises");
-  const { join } = require("node:path");
-  const html = await readFile(join(__dirname, "private", "qr-print.html"), "utf8");
-  return { html };
+  return printCatalog(db);
+
 });
 
 exports.orgaLogin = onCall(async (request) => {
@@ -1729,9 +1790,12 @@ function gameplaySettings(patch) {
   for (const k of nums) {
     if (!(k in patch)) continue;
     const value = Number(patch[k]);
+    if (["banditEscapeWinScore","maxCaptureAttemptsPerTarget","hunterWinScore","banditDuelWinScore"].includes(k) && (!Number.isInteger(value) || value<1))
+      throw new HttpsError("invalid-argument","Scores de victoire, de fuite et tentatives exigent un entier supérieur à zéro.");
     if (!Number.isFinite(value) || value < 0) throw new HttpsError("invalid-argument","Les paramètres de jeu doivent être des nombres positifs ou nuls.");
     out[k] = value;
   }
+  out.sabotageCooldownMinutes=0; out.captureDuringMission=true;
   if (out.tier2Threshold != null) out.tier2Threshold = Math.max(0, out.tier2Threshold);
   if (out.tier3Threshold != null) out.tier3Threshold = Math.max(0, out.tier3Threshold);
   if (out.tier4Threshold != null) out.tier4Threshold = Math.max(0, out.tier4Threshold);
@@ -1815,6 +1879,13 @@ exports.orgaUpdateContent = onCall(async (request) => {
     const ref = db.collection(map[kind]).doc(id);
     const content = await tx.get(ref);
     if (!content.exists) throw new HttpsError("not-found", "Contenu introuvable.");
+    if (kind==="item" || kind==="place") {
+      const token=String(out.qrToken ?? content.get("qrToken") ?? "").trim();
+      if (!/^[A-Za-z0-9_-]{3,100}$/.test(token)) throw new HttpsError("invalid-argument","Code QR invalide.");
+      const others=(await catalogue(tx,true)).filter(d=>d.ref.path!==ref.path);
+      checkCodes([...others.map(d=>d.get("qrToken")),token]);
+      out.qrToken=token;
+    }
     if (kind === "mission") {
       const next = {...content.data(), ...out};
       for (const key of ["accomplicesMin","accomplicesMax","objectCount","placeCount","tier"]) {
@@ -1898,7 +1969,7 @@ exports.orgaPatchPlayer = onCall(async request => {
           if (!active.includes(gangId) || !g.exists || g.get("active") === false) throw new HttpsError("invalid-argument","Cette bande est inactive.");
           gang = g.data();
         }
-        Object.assign(out, {role,gangId,gangName:gang.name || null,gangColor:gang.color || null,phraseQ:gang.phraseQ || null,phraseA:gang.phraseA || null,gesture:gang.gesture || null});
+        Object.assign(out, {role,gangId,gangName:gang.name || null,gangColor:gang.color || null,phraseQ:role==="hunter" ? await coverPhrase(tx,active) : gang.phraseQ || null,phraseA:gang.phraseA || null,gesture:gang.gesture || null});
       }
     }
     tx.update(ref, {...out,updatedAt:FieldValue.serverTimestamp()});
@@ -1959,6 +2030,7 @@ exports.orgaResetPlayer = onCall(async request => {
     }
     tx.delete(db.collection("characterClaims").doc(session.id + "__" + p.characterId));
     tx.delete(player.ref);
+    tx.set(db.collection("logs").doc(),{sessionId:session.id,type:"PLAYER_RESET",nickname:p.nickname,createdAt:FieldValue.serverTimestamp()});
     applyRosterDelta(tx,session,p,null);
     return session.id;
   });

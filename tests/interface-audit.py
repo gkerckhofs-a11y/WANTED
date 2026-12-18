@@ -49,6 +49,8 @@ export const httpsCallable = (_, name) => async (data) => {
     return {data:{status:"sabotaged"}};
   }
   if (name === 'prepareRecruitment') return {data:{nickname:data.nickname}};
+  if (name === 'claimCharacter' && data.preview && data.token==='QR_PERS_001') return {data:{nickname:"Mad Dog"}};
+  if (name === 'scanGameToken' && window.disconnect) throw new Error("Connexion interrompue");
   if (name === 'claimCharacter') throw new Error('Cette carte est déjà utilisée.');
   return {data: {ok: true}};
 };
@@ -104,6 +106,11 @@ def audit(browser):
     page.wait_for_function("window.calls.includes('claimCharacter')")
     request = page.evaluate("window.requests.find(r=>r.name==='claimCharacter')")
     assert request["data"]["token"] == "QR_PERS_001"
+    page.locator("#westernConfirmOk").wait_for()
+    assert page.inner_text("#westernConfirmTitle")=="Mad Dog"
+    assert len(page.evaluate("window.calls.filter(x=>x==='claimCharacter')"))==1
+    page.click("#westernConfirmOk")
+    page.wait_for_function("window.calls.filter(x=>x==='claimCharacter').length===2")
     results["Lecture photo avec le décodeur embarqué"] = request["name"]
     page.context.close()
 
@@ -152,6 +159,13 @@ def audit(browser):
         page.locator("#scannerModal").wait_for(state="hidden")
         assert page.evaluate("window.requests.at(-1).data.token")==token, name
         page.click("#westernToastClose")
+    page.evaluate("window.disconnect=true")
+    page.click("#nextAction")
+    page.fill("#manual input","A243BF")
+    page.click("#manual button")
+    page.locator("#westernToastTitle",has_text="CONNEXION PERDUE").wait_for()
+    page.click("#westernToastClose")
+    page.evaluate("window.disconnect=false")
     results["QR de mission"] = "20 images imprimées lues, dont la Clé, après refus de caméra."
     # Démarrage tardif, puis vidéo sans image. Une fermeture invalide toute ancienne requête.
     page.evaluate("""() => {
@@ -173,7 +187,7 @@ def audit(browser):
     page.locator("#scanVideo").wait_for()
     assert page.evaluate("document.querySelector('#scanVideo').playsInline && document.querySelector('#scanVideo').muted")
     page.click("#closeScannerBtn")
-    assert page.evaluate("window.liveStops===3 && window.calls.filter(c=>c==='scanGameToken').length===21")
+    assert page.evaluate("window.liveStops===3 && window.calls.filter(c=>c==='scanGameToken').length===22")
     assert not errors,errors
     page.context.close()
     results["Caméra mobile"] = "Autorisation refusée, ouverture tardive, vidéo sans image et relance vérifiées."
@@ -291,14 +305,12 @@ def audit(browser):
     emit(page,"missions/m",m)
     emit(page,"players/audit",{**bandit,"activeMissionId":"m"})
     page.get_by_role("button",name="Recruter un complice").click()
-    assert page.evaluate("document.activeElement.id")== "recruitNickname"
-    page.click("#recruitForm button")
-    assert visible("#recruitError")
-    page.fill("#recruitNickname","Red Fox")
-    page.click("#nextAction")
-    assert visible("#pendingRecruitCard")
-    page.click("#cancelRecruitBtn")
-    assert visible("#recruitForm")
+    assert visible("#scannerModal") and not page.locator("#recruitNickname").count()
+    page.fill("#manual input","ABCD1234")
+    page.click("#manual button")
+    page.wait_for_function("window.calls.includes('confirmRecruitment')")
+    assert page.evaluate("window.requests.find(x=>x.name==='confirmRecruitment').data")=={"missionId":"m","cardToken":"CODE:ABCD1234"}
+    page.click("#westernToastClose")
     m["participants"]=mission["participants"]
     emit(page,"missions/m",m)
     assert page.inner_text("#nextAction")=="Scanner le lieu"
@@ -323,11 +335,31 @@ def audit(browser):
     emit(page,"players/audit",{**bandit,"activeParticipationMissionId":"m","waitingForAccusation":"m"})
     assert page.is_disabled("#participationScanBtn") and not visible("#suspectButtons")
     emit(page,"players/audit",{**bandit,"role":"hunter"})
+    page.click("#undercover summary")
     page.click("#captureForm button")
     assert visible("#captureError")
     emit(page,"config/gameplay",{"capturesEnabled":False})
     assert page.is_disabled("#captureNickname")
     emit(page,"config/gameplay",{"capturesEnabled":True})
+    emit(page,"missions/m",{**m,"places":[{"name":"Banque","scanned":False}]})
+    infiltrator={**bandit,"activeParticipationMissionId":"m","role":"hunter","phraseQ":"Le désert pardonne-t-il ?","huntCount":2}
+    emit(page,"players/audit",infiltrator)
+    assert visible("#missionPanel") and "Banque" in page.inner_text("#missionPlaces")
+    assert not visible("#abandonMissionBtn") and not visible("#resolveMissionBtn")
+    page.click("#privateCard summary")
+    assert "désert" in page.inner_text("#cover") and not visible("#recognitionBlock")
+    page.click("#privateCard summary")
+    if not visible("#sabotage"): page.click("#undercover summary")
+    assert "3 / 5" in page.inner_text("#huntCount")
+    page.click("#sabotage")
+    assert page.evaluate("window.requests.at(-1).data")=={"missionId":"m","action":"sabotage"}
+    emit(page,"players/audit",{**infiltrator,"sabotageMission":"m","huntCount":5})
+    assert page.is_disabled("#captureNickname") and not page.is_disabled("#leave")
+    assert "Annuler" in page.inner_text("#sabotage")
+    page.evaluate("Object.defineProperty(window,'localStorage',{get:()=>{throw new Error('Stockage refusé')}})")
+    emit(page,"players/audit",bandit)
+    assert visible("#requestMissionBtn")
+    results["Infiltration"]="Fiche commune, phrase seule, choix privé, quota et stockage refusé."
     results["Commandes joueur"] = "Trois formats, confidentialité, pause, recrutement, capture, vérification après coupure et sabotage."
 
     for i,kind in enumerate(["MISSION_SUCCESS","SABOTAGE_LOSS","SALOON_DUEL_WIN","SALOON_DUEL_LOSS",

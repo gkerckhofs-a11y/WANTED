@@ -527,3 +527,24 @@ button svg {
     inset: 10px;
   }
 }
+
+#champions:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1vw;grid-column:1/-1}
+.award{background:#281609ef;border:1px solid var(--line);display:grid;align-content:center;justify-items:center;gap:.32vh;text-align:center;padding:.5vh 1vw}
+.award small{font:bold clamp(11px,1vw,22px) Arial,sans-serif;letter-spacing:.1em;color:var(--gold);text-transform:uppercase}
+.award strong{font:clamp(16px,2.4vh,42px) Rye,Georgia,serif;overflow-wrap:anywhere;line-height:1.12}
+.award span{color:var(--gold);font-size:clamp(14px,2vh,33px)}
+@media(min-width:901px){
+  #stage[data-phase="ended"]{grid-template-rows:17fr 74fr 9fr}
+  #stage[data-phase="ended"] .board:has(#champions:not([hidden])){grid-template-rows:14vh minmax(0,1fr);row-gap:1.35vh}
+  #stage[data-phase="ended"] h1{font-size:6.8vh}
+  #stage[data-phase="ended"] .poster{padding-top:1.4vh;padding-bottom:1vh}
+  #stage[data-phase="ended"] footer{font-size:2.2vh}
+}
+@media(max-width:900px){#champions:not([hidden]){grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){
+ .award{animation:appear-final .55s both}
+ .award:nth-child(2){animation-delay:.65s}
+ .award:nth-child(3){animation-delay:1.3s}
+ @keyframes appear-final{from{opacity:0;transform:translateY(.8em)}to{opacity:1;transform:none}}
+}
+
