@@ -1,3 +1,4 @@
+import { startReader, stopReader } from "./qr-scanner.js?v=0861";
 import { isVerdict, presentVerdict, hideDuelResult } from "./verdict.js?v=0860";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInAnonymously } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js";
@@ -54,7 +55,6 @@ let localJournalEntries = [];
 let lastBountyValue = null;
 let currentDuel = null;
 let pendingMoveRound = null;
-let qrScanner = null;
 let scannerMode = null;
 let duelReadyPending = false;
 let duelCountdownActive = false;
@@ -249,6 +249,7 @@ function resetVersionStorageKey(sessionId) {
 }
 function clearLocalRoundState({ hidePlayer = false } = {}) {
   conceal();
+  if (scannerMode) closeScanner();
   verdictPending=unconfirmed=null;
   screenPositions.clear();
   $("actionDock").classList.add("hidden");
@@ -1305,21 +1306,17 @@ function tokenFromDecoded(text) {
   } catch { return raw; }
 }
 
-async function closeScanner() {
+function closeScanner() {
+  scannerMode = null;
   $("scannerModal").classList.add("hidden");
-  if (qrScanner) {
-    try { if (qrScanner.isScanning) await qrScanner.stop(); } catch {}
-    try { qrScanner.clear(); } catch {}
-  }
-  qrScanner=null; scannerMode=null; $("qrReader").innerHTML=""; $("qrFileInput").value="";
+  stopReader();
 }
 
 async function handleScannedValue(decoded) {
   const token = tokenFromDecoded(decoded);
   const mode = scannerMode;
   if (!mode) return;
-  scannerMode = null;
-  await closeScanner();
+  closeScanner();
   if (!token) return;
   if (mode === "recruit") return finishRecruitmentWithCard(token);
   if (mode === "capture") return finishCaptureWithCard(token);
@@ -1337,17 +1334,13 @@ async function handleScannedValue(decoded) {
   return processScan(token);
 }
 
-async function openScanner(mode,title) {
-  scannerMode=mode; $("scannerTitle").textContent=title||"QR WANTED!"; $("scannerMessage").textContent="Autorisez l’accès à la caméra puis placez le QR dans le cadre."; $("scannerModal").classList.remove("hidden");
-  $("qrFileInput").closest("label").classList.toggle("hidden", !window.Html5Qrcode);
-  if (!window.Html5Qrcode) {
-    $("scannerMessage").textContent = "Le lecteur QR n’a pas pu se charger. Rechargez la page pour réessayer.";
-    return;
-  }
-  qrScanner=new window.Html5Qrcode("qrReader");
-  try {
-    await qrScanner.start({facingMode:"environment"},{fps:10,qrbox:{width:250,height:250},aspectRatio:1},async decoded=>{ if(scannerMode) await handleScannedValue(decoded); },()=>{});
-  } catch(err) { console.error(err); $("scannerMessage").textContent="Caméra indisponible. Vous pouvez choisir une photo du QR ci-dessous."; }
+function openScanner(mode, title) {
+  closeScanner();
+  scannerMode = mode;
+  $("scannerTitle").textContent = title || "QR WANTED!";
+  $("scannerModal").classList.remove("hidden");
+  $("scannerModal").querySelector(".scanner-sheet").scrollTop = 0;
+  startReader(handleScannedValue);
 }
 
 async function processScan(token) {
@@ -1530,12 +1523,6 @@ $("scanCaptureBtn").addEventListener("click",()=>openScanner("capture","Scanner 
 $("banditDuelScanBtn").addEventListener("click",()=>openScanner("bandit-duel","Scanner l’adversaire"));
 $("claimScanBtn").addEventListener("click",()=>openScanner("claim","Scanner votre carte personnage"));
 $("closeScannerBtn").addEventListener("click",closeScanner);
-$("qrFileInput").addEventListener("change",async e=>{
-  const file=e.target.files?.[0]; if(!file||!window.Html5Qrcode)return;
-  try { if(!qrScanner) qrScanner=new window.Html5Qrcode("qrReader"); if(qrScanner.isScanning) await qrScanner.stop(); const decoded=await qrScanner.scanFile(file,true); await handleScannedValue(decoded); }
-  catch(err){ console.error(err); $("scannerMessage").textContent="Aucun QR lisible dans cette image."; }
-});
-
 onAuthStateChanged(auth, async user => {
   if (!user) {
     try {

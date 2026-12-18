@@ -251,3 +251,23 @@ body.duel-focus #actionDock{display:none}
 @keyframes drop{0%{transform:translateY(-228px) rotate(-44deg)}47%{transform:translateY(13px) rotate(4deg)}70%{transform:translateY(-17px) rotate(-12deg)}85%{transform:translateY(4px)}}
 @keyframes tip{0%{transform:translateY(144px)}23%{transform:translateY(-4px)}52%{transform:translateY(-13px) rotate(-9deg)}81%{transform:translateY(5px) rotate(7deg)}}
 @media(prefers-reduced-motion:reduce){#verdictArt *, .app-screen,.western-toast,.bounty-delta{animation:none!important}}
+
+/* Le mode photo reste accessible même si la caméra ne démarre pas. */
+.scanner-sheet{max-height:calc(100dvh - 36px);overscroll-behavior:contain}
+.scanner-head h2{font-size:clamp(18px,5vw,25px);overflow-wrap:anywhere}
+#qrReader{min-height:0;margin-top:8px;background:#1f1712}
+#scanVideo{display:block;width:100%;height:min(44vh,390px);height:min(44dvh,390px);object-fit:contain}
+#scannerMessage{font:15px/1.35 Arial,sans-serif;margin:12px 0}
+#restartCamera{width:100%;margin-bottom:10px}
+#photoActions:not([hidden]){display:grid;gap:8px}
+#photoActions label{display:grid;place-items:center;min-height:46px;position:relative;overflow:hidden;text-align:center;border-radius:8px;padding:9px 5px;background:#452c1d;color:#fff4d6;font:700 15px Arial,sans-serif}
+#photoActions label:last-child{background:transparent;color:#422416;border:1px solid #875e3d}
+#photoActions input{position:absolute;inset:0;opacity:0;width:100%;height:100%;padding:0;margin:0;cursor:pointer}
+#photoActions label:focus-within{outline:3px solid #0072ae}
+@media (orientation:landscape) and (max-height:510px){
+ .scanner-sheet{width:min(760px,100%);display:grid;column-gap:12px;grid-template-columns:45% 1fr}
+ .scanner-head{grid-column:1/-1}
+ #qrReader:not([hidden]){grid-column:1;grid-row:2/6}
+ .scanner-sheet:has(#qrReader[hidden]){display:block}
+ #scanVideo{height:52dvh}
+}

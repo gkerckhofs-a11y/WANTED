@@ -62,7 +62,7 @@ def route_local(route, missing_decoder=False):
         return route.continue_()
     if url.hostname == "www.gstatic.com" and url.path.startswith("/firebasejs/"):
         return route.fulfill(content_type="text/javascript", headers={"Access-Control-Allow-Origin": "*"}, body=SDK)
-    if missing_decoder and url.path == "/vendor/html5-qrcode.min.js":
+    if missing_decoder and url.path == "/vendor/jsqr-1.4.0.min.js":
         return route.abort()
     if url.hostname != "wanted.test":
         raise RuntimeError(f"Destination externe inattendue : {url.hostname}")
@@ -115,6 +115,69 @@ def audit(browser):
     assert page.locator("#scannerModal").is_visible()
     results["Carte initiale refusée"] = "Un nouveau scan est possible."
     page.context.close()
+
+    # Même QR que la planche papier. Le navigateur traite l’image sans l’envoyer au serveur.
+    sheet = (PUBLIC.parent / "functions/private/qr-print.html").read_text()
+    fixtures = re.findall(r'<img src="data:image/png;base64,([^"]+)"><strong>(.*?)</strong><small>(.*?)</small>', sheet)
+    assert len(fixtures)==20
+    key_png = next(png for png,_,token in fixtures if token=="QR_OBJ_CLE")
+    owner = {"uid":"audit","role":"bandit","sessionId":"session","activeMissionId":"m"}
+    job = {"id":"m","ownerUid":"audit","status":"active","participants":[owner],"requiredAccomplices":0,
+           "items":[{"name":"Clé","scanned":False}]}
+    page = open_page(browser, {"sessions/session":{"status":"open"},"players/audit":owner,"missions/m":job})
+    page.set_default_timeout(6000)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.evaluate("""() => {
+        window.liveStops=0;
+        Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{
+          getUserMedia: async opts=>{
+            window.cameraOpts=opts;
+            throw new DOMException('Denied','NotAllowedError');
+          }
+        }});
+    }""")
+    page.click("#nextAction")
+    page.locator("#scannerMessage",has_text="refusé").wait_for()
+    assert page.evaluate("window.cameraOpts.video.facingMode.ideal==='environment' && !window.cameraOpts.audio")
+    assert not page.is_visible("#qrReader") and page.is_visible("#restartCamera")
+    assert page.get_attribute("#cameraPhoto","capture")=="environment"
+    page.set_input_files("#cameraPhoto", {"name":"cle.png","mimeType":"image/png","buffer":base64.b64decode(key_png)})
+    page.wait_for_function("window.calls.includes('scanGameToken')")
+    assert page.evaluate("window.requests.at(-1).data.token")=="QR_OBJ_CLE"
+    for png, name, token in fixtures:
+        page.click("#nextAction")
+        page.locator("#restartCamera").wait_for()
+        page.set_input_files("#qrFileInput",{"name":"qr.png","mimeType":"image/png","buffer":base64.b64decode(png)})
+        page.locator("#scannerModal").wait_for(state="hidden")
+        assert page.evaluate("window.requests.at(-1).data.token")==token, name
+        page.click("#westernToastClose")
+    results["QR de mission"] = "20 images imprimées lues, dont la Clé, après refus de caméra."
+    # Démarrage tardif, puis vidéo sans image. Une fermeture invalide toute ancienne requête.
+    page.evaluate("""() => {
+        window.fakeSource={getTracks:()=>[{stop(){window.liveStops++}}],getVideoTracks:()=>[{}]};
+        const video=document.querySelector('#scanVideo');
+        Object.defineProperty(video,'srcObject',{value:null,writable:true,configurable:true});
+        video.play=async()=>{};
+        navigator.mediaDevices.getUserMedia=()=>new Promise(resolve=>window.releaseCamera=resolve);
+    }""")
+    page.click("#nextAction")
+    page.click("#closeScannerBtn")
+    page.evaluate("window.releaseCamera(window.fakeSource)")
+    page.wait_for_function("window.liveStops===1")
+    page.evaluate("navigator.mediaDevices.getUserMedia=async()=>window.fakeSource")
+    page.click("#nextAction")
+    page.locator("#restartCamera").wait_for(timeout=9000)
+    assert not page.is_visible("#qrReader") and page.evaluate("window.liveStops===2")
+    page.click("#restartCamera")
+    page.locator("#scanVideo").wait_for()
+    assert page.evaluate("document.querySelector('#scanVideo').playsInline && document.querySelector('#scanVideo').muted")
+    page.click("#closeScannerBtn")
+    assert page.evaluate("window.liveStops===3 && window.calls.filter(c=>c==='scanGameToken').length===21")
+    assert not errors,errors
+    page.context.close()
+    results["Caméra mobile"] = "Autorisation refusée, ouverture tardive, vidéo sans image et relance vérifiées."
+
 
     bandit = {"uid":"audit", "role":"bandit", "nickname":"Bandit test", "sessionId":"session"}
     hunter_board = {"sessionId":"session","entries":[{"nickname":"Chasseur test", "earnings":0}]}

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#2b2118">
   <title>WANTED! — Hot Spring</title>
-  <link rel="stylesheet" href="/styles.css?v=0860">
+  <link rel="stylesheet" href="/styles.css?v=0861">
 </head>
 <body>
   <div id="loader" class="loader active" aria-live="polite">
@@ -341,12 +341,18 @@
   <div id="scannerModal" class="scanner-modal hidden" role="dialog" aria-modal="true">
     <div class="scanner-sheet">
       <div class="scanner-head"><div><div class="eyebrow">SCANNER</div><h2 id="scannerTitle">QR WANTED!</h2></div><button id="closeScannerBtn" class="secondary" type="button">FERMER</button></div>
-      <div id="qrReader" class="qr-reader"></div>
-      <p id="scannerMessage" class="small-note">Autorisez l’accès à la caméra puis placez le QR dans le cadre.</p>
-      <label class="file-scan">Ou choisir une photo du QR<input id="qrFileInput" type="file" accept="image/*"></label>
+      <div id="qrReader" class="qr-reader" hidden>
+        <video id="scanVideo" playsinline webkit-playsinline muted autoplay aria-label="Aperçu de la caméra"></video>
+      </div>
+      <p id="scannerMessage" role="status"></p>
+      <button id="restartCamera" type="button" hidden>Relancer la caméra</button>
+      <div id="photoActions">
+        <label>Prendre une photo du QR<input id="cameraPhoto" type="file" accept="image/*" capture="environment"></label>
+        <label>Choisir une image<input id="qrFileInput" type="file" accept="image/*"></label>
+      </div>
     </div>
   </div>
-  <script src="/vendor/html5-qrcode.min.js"></script>
-  <script type="module" src="/app.js?v=0860"></script>
+  <script src="/vendor/jsqr-1.4.0.min.js"></script>
+  <script type="module" src="/app.js?v=0861"></script>
 </body>
 </html>
