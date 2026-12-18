@@ -1,6 +1,11 @@
 name: Publier WANTED sur Firebase
 on:
   workflow_dispatch:
+    inputs:
+      interface_only:
+        description: "Interface seule (Firebase Hosting, sans fonctions ni règles)"
+        type: boolean
+        default: false
 permissions:
   contents: read
   id-token: write
@@ -16,18 +21,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci --prefix functions
+      - if: ${{ !inputs.interface_only }}
+        run: npm ci --prefix functions
       - uses: google-github-actions/auth@v3
         with:
           project_id: wanted-9f7b9
           workload_identity_provider: projects/603655207754/locations/global/workloadIdentityPools/wanted-github/providers/github
           service_account: wanted-deploy@wanted-9f7b9.iam.gserviceaccount.com
-      - run: npx --yes firebase-tools@15.37.0 deploy --project wanted-9f7b9 --only firestore:rules,functions,hosting --non-interactive
+      - if: ${{ inputs.interface_only }}
+        run: npx --yes firebase-tools@15.37.0 deploy --project wanted-9f7b9 --only hosting --non-interactive
+      - if: ${{ !inputs.interface_only }}
+        run: npx --yes firebase-tools@15.37.0 deploy --project wanted-9f7b9 --only firestore:rules,functions,hosting --non-interactive
       - name: Vérifier les fichiers servis aux joueurs et aux organisateurs
         shell: bash
         run: |
           set -euo pipefail
-          for pair in '/ index.html' '/orga orga.html' '/app.js app.js' '/orga.js orga.js' '/vendor/html5-qrcode.min.js vendor/html5-qrcode.min.js'; do
+          for pair in '/ index.html' '/orga orga.html' '/app.js app.js' '/orga.js orga.js' '/styles.css styles.css' '/qr-scanner.js qr-scanner.js' '/vendor/jsqr-1.4.0.min.js vendor/jsqr-1.4.0.min.js'; do
             read -r route source <<< "$pair"
             for attempt in 1 2 3 4 5; do
               if curl -fsSL --max-time 25 "https://wanted-9f7b9.web.app$route?verification=$GITHUB_SHA-$attempt" -o "$RUNNER_TEMP/wanted-live" && cmp -s "public/$source" "$RUNNER_TEMP/wanted-live"; then break; fi
